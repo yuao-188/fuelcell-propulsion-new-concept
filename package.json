@@ -15,7 +15,11 @@
     "dev:frustum-design": "vite --config vite.frustum-design.config.ts --host 127.0.0.1 --port 5176",
     "model:frustum-design": "node scripts/frustum-design/build-variable-design.mjs",
     "build:frustum-design": "npm run model:frustum-design && tsc -p frustum-design/tsconfig.json && vite build --config vite.frustum-design.config.ts",
-    "prepare:frustum-design": "node scripts/prepare-frustum-design.mjs"
+    "prepare:frustum-design": "node scripts/prepare-frustum-design.mjs",
+    "dev:frustum-recuperation": "vite --config vite.frustum-recuperation.config.ts --host 127.0.0.1 --port 5177",
+    "model:frustum-recuperation": "node scripts/frustum-recuperation/build-variable-design.mjs",
+    "build:frustum-recuperation": "npm run model:frustum-recuperation && tsc -p frustum-recuperation/tsconfig.json && vite build --config vite.frustum-recuperation.config.ts",
+    "prepare:frustum-recuperation": "node scripts/prepare-frustum-recuperation.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.0.2",

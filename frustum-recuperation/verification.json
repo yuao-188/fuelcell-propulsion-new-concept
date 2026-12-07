@@ -1,0 +1,2182 @@
+{
+  "schema": 1,
+  "revision": "20261207-40kw-a2-31f-recuperation",
+  "units": "mm",
+  "dimensionSource": "40 kW / 6000 m (-24C) / PR 2.44 closed-cathode frustum engine with Scheme A2 31F serpentine recuperator",
+  "scope": "illustrative hollow frustum stacks with A2 Stage-0 31F serpentine coil recuperator, cathode conditioner, dual-mode valves, and interstage lobed mixers",
+  "length": 2212,
+  "schematicStacks": 4,
+  "stackForwardShift": 40,
+  "moduleCounts": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "portCounts": {
+    "air": 4,
+    "hydrogen": 4,
+    "return": 4,
+    "cathode": 4
+  },
+  "ports": [
+    {
+      "id": "air-1-1",
+      "fluid": "air",
+      "medium": "air",
+      "stage": 1,
+      "module": 1,
+      "position": [
+        718,
+        68.2,
+        0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "inner": 3.5,
+      "outer": 5
+    },
+    {
+      "id": "cathode-1-1",
+      "fluid": "cathode",
+      "medium": "cathode",
+      "stage": 1,
+      "module": 1,
+      "position": [
+        982,
+        41.8,
+        0
+      ],
+      "direction": [
+        0,
+        -1,
+        0
+      ],
+      "inner": 3.4,
+      "outer": 5.2
+    },
+    {
+      "id": "hydrogen-1-1",
+      "fluid": "hydrogen",
+      "medium": "hydrogen",
+      "stage": 1,
+      "module": 1,
+      "position": [
+        994,
+        28.708535316173833,
+        28.70853531617383
+      ],
+      "direction": [
+        0,
+        0.7071067811865476,
+        0.7071067811865475
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "return-1-1",
+      "fluid": "return",
+      "medium": "return",
+      "stage": 1,
+      "module": 1,
+      "position": [
+        718,
+        -64.08703673759896,
+        -23.325773774810603
+      ],
+      "direction": [
+        0,
+        0.9396926207859084,
+        0.34202014332566866
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "air-2-1",
+      "fluid": "air",
+      "medium": "air",
+      "stage": 2,
+      "module": 1,
+      "position": [
+        1118,
+        85.84,
+        0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "inner": 3.5,
+      "outer": 5
+    },
+    {
+      "id": "cathode-2-1",
+      "fluid": "cathode",
+      "medium": "cathode",
+      "stage": 2,
+      "module": 1,
+      "position": [
+        1332,
+        60.16,
+        0
+      ],
+      "direction": [
+        0,
+        -1,
+        0
+      ],
+      "inner": 3.4,
+      "outer": 5.2
+    },
+    {
+      "id": "hydrogen-2-1",
+      "fluid": "hydrogen",
+      "medium": "hydrogen",
+      "stage": 2,
+      "module": 1,
+      "position": [
+        1344,
+        41.521310191274075,
+        41.52131019127407
+      ],
+      "direction": [
+        0,
+        0.7071067811865476,
+        0.7071067811865475
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "return-2-1",
+      "fluid": "return",
+      "medium": "return",
+      "stage": 2,
+      "module": 1,
+      "position": [
+        1118,
+        -80.66321456826238,
+        -29.359009103075397
+      ],
+      "direction": [
+        0,
+        0.9396926207859084,
+        0.34202014332566866
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "air-3-1",
+      "fluid": "air",
+      "medium": "air",
+      "stage": 3,
+      "module": 1,
+      "position": [
+        1468,
+        107.54545454545455,
+        0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "inner": 3.5,
+      "outer": 5
+    },
+    {
+      "id": "cathode-3-1",
+      "fluid": "cathode",
+      "medium": "cathode",
+      "stage": 3,
+      "module": 1,
+      "position": [
+        1652,
+        82.45454545454545,
+        0
+      ],
+      "direction": [
+        0,
+        -1,
+        0
+      ],
+      "inner": 3.4,
+      "outer": 5.2
+    },
+    {
+      "id": "hydrogen-3-1",
+      "fluid": "hydrogen",
+      "medium": "hydrogen",
+      "stage": 3,
+      "module": 1,
+      "position": [
+        1664,
+        57.14708440680371,
+        57.14708440680369
+      ],
+      "direction": [
+        0,
+        0.7071067811865476,
+        0.7071067811865475
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "return-3-1",
+      "fluid": "return",
+      "medium": "return",
+      "stage": 3,
+      "module": 1,
+      "position": [
+        1468,
+        -101.05967003542997,
+        -36.782711777660545
+      ],
+      "direction": [
+        0,
+        0.9396926207859084,
+        0.34202014332566866
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "air-4-1",
+      "fluid": "air",
+      "medium": "air",
+      "stage": 4,
+      "module": 1,
+      "position": [
+        1788,
+        118.54545454545455,
+        0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "inner": 3.5,
+      "outer": 5
+    },
+    {
+      "id": "cathode-4-1",
+      "fluid": "cathode",
+      "medium": "cathode",
+      "stage": 4,
+      "module": 1,
+      "position": [
+        1994,
+        90.45454545454545,
+        0
+      ],
+      "direction": [
+        0,
+        -1,
+        0
+      ],
+      "inner": 3.4,
+      "outer": 5.2
+    },
+    {
+      "id": "hydrogen-4-1",
+      "fluid": "hydrogen",
+      "medium": "hydrogen",
+      "stage": 4,
+      "module": 1,
+      "position": [
+        2006,
+        62.80393865629608,
+        62.803938656296076
+      ],
+      "direction": [
+        0,
+        0.7071067811865476,
+        0.7071067811865475
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    },
+    {
+      "id": "return-4-1",
+      "fluid": "return",
+      "medium": "return",
+      "stage": 4,
+      "module": 1,
+      "position": [
+        1788,
+        -111.39628886407496,
+        -40.5449333542429
+      ],
+      "direction": [
+        0,
+        0.9396926207859084,
+        0.34202014332566866
+      ],
+      "inner": 2.1,
+      "outer": 3.3
+    }
+  ],
+  "stacks": [
+    {
+      "stage": 1,
+      "modules": 1,
+      "geometry": "hollow-annular-frustum",
+      "countIsIllustrative": true,
+      "arrangement": "schematic-concentric-frustum-lamellae",
+      "illustrativeLayerCount": 20,
+      "front": 700,
+      "rear": 1000,
+      "axialLength": 300,
+      "frontInnerDiameter": 140,
+      "frontOuterDiameter": 384,
+      "rearInnerDiameter": 80,
+      "rearOuterDiameter": 324,
+      "radialContraction": 30,
+      "slopeAngleDeg": 5.710593137499643,
+      "frontLayerThickness": 4.9,
+      "silverLayerThickness": 0.65,
+      "frontOpenGap": 1.2631578947368423,
+      "rearOpenGap": 1.2631578947368423,
+      "axialEnds": "open-concentric-sloping-channels",
+      "centreBore": "open-front-to-rear",
+      "serviceSeats": true,
+      "bodyVolume": 18319429.226848252,
+      "foilVolume": 2654350.9342575986
+    },
+    {
+      "stage": 2,
+      "modules": 1,
+      "geometry": "hollow-annular-frustum",
+      "countIsIllustrative": true,
+      "arrangement": "schematic-concentric-frustum-lamellae",
+      "illustrativeLayerCount": 20,
+      "front": 1100,
+      "rear": 1350,
+      "axialLength": 250,
+      "frontInnerDiameter": 176,
+      "frontOuterDiameter": 424,
+      "rearInnerDiameter": 116,
+      "rearOuterDiameter": 364,
+      "radialContraction": 30,
+      "slopeAngleDeg": 6.84277341263094,
+      "frontLayerThickness": 4.9,
+      "silverLayerThickness": 0.65,
+      "frontOpenGap": 1.368421052631578,
+      "rearOpenGap": 1.368421052631578,
+      "axialEnds": "open-concentric-sloping-channels",
+      "centreBore": "open-front-to-rear",
+      "serviceSeats": true,
+      "bodyVolume": 17770722.257197123,
+      "foilVolume": 2569384.391515807
+    },
+    {
+      "stage": 3,
+      "modules": 1,
+      "geometry": "hollow-annular-frustum",
+      "countIsIllustrative": true,
+      "arrangement": "schematic-concentric-frustum-lamellae",
+      "illustrativeLayerCount": 20,
+      "front": 1450,
+      "rear": 1670,
+      "axialLength": 220,
+      "frontInnerDiameter": 220,
+      "frontOuterDiameter": 464,
+      "rearInnerDiameter": 160,
+      "rearOuterDiameter": 404,
+      "radialContraction": 30,
+      "slopeAngleDeg": 7.765166018425334,
+      "frontLayerThickness": 4.9,
+      "silverLayerThickness": 0.65,
+      "frontOpenGap": 1.2631578947368423,
+      "rearOpenGap": 1.2631578947368423,
+      "axialEnds": "open-concentric-sloping-channels",
+      "centreBore": "open-front-to-rear",
+      "serviceSeats": true,
+      "bodyVolume": 18074412.22234187,
+      "foilVolume": 2608764.2637767596
+    },
+    {
+      "stage": 4,
+      "modules": 1,
+      "geometry": "hollow-annular-frustum",
+      "countIsIllustrative": true,
+      "arrangement": "schematic-concentric-frustum-lamellae",
+      "illustrativeLayerCount": 20,
+      "front": 1770,
+      "rear": 2012,
+      "axialLength": 242,
+      "frontInnerDiameter": 242,
+      "frontOuterDiameter": 510.4,
+      "rearInnerDiameter": 176,
+      "rearOuterDiameter": 444.4,
+      "radialContraction": 33,
+      "slopeAngleDeg": 7.765166018425334,
+      "frontLayerThickness": 5.390000000000001,
+      "silverLayerThickness": 0.7150000000000001,
+      "frontOpenGap": 1.3894736842105244,
+      "rearOpenGap": 1.3894736842105244,
+      "axialEnds": "open-concentric-sloping-channels",
+      "centreBore": "open-front-to-rear",
+      "serviceSeats": true,
+      "bodyVolume": 24083710.56401374,
+      "foilVolume": 3498687.1904545412
+    }
+  ],
+  "machinery": {
+    "fanFront": 50,
+    "fanRear": 210,
+    "spinnerFront": 0,
+    "spinnerRear": 110,
+    "spinnerLength": 110,
+    "mainFanRadius": 498,
+    "fanBladeCount": 16,
+    "fanStatorCount": 18,
+    "statorFront": 235,
+    "statorRear": 285,
+    "intakeLiner": {
+      "contractionStart": 440,
+      "rear": 480,
+      "radialContraction": 16,
+      "forwardInnerDiameter": 304,
+      "forwardOuterDiameter": 312,
+      "rearInnerDiameter": 272,
+      "rearOuterDiameter": 280,
+      "wall": 4,
+      "minimumMotorEnvelopeClearance": 1.954220441823054,
+      "axialGapAfterMotor": 2,
+      "curve": "cubic Hermite; zero slope at contraction start and open rear lip",
+      "frontOpen": true,
+      "rearOpen": true,
+      "angularSegments": 128,
+      "contractionSamples": 32
+    },
+    "mainMotorVentilation": {
+      "frontAndRearOpen": true,
+      "windowsPerCap": 12,
+      "axialPassageCount": 12,
+      "passageFrontMm": 245,
+      "passageRearMm": 438,
+      "windowInnerRadiusMm": 54,
+      "windowOuterRadiusMm": 105,
+      "windowAngleDeg": 20,
+      "cornerRadiusMm": 3,
+      "totalOpeningAreaPerCapMm2": 16888.78484501116,
+      "centralBossRadiusMm": 54,
+      "axialPassagesThroughBody": true,
+      "geometryPurpose": "schematic-open-motor-ventilation"
+    },
+    "compressorStages": 2,
+    "compressorBladeCount": 18,
+    "neckStart": 740,
+    "casingCurve": "single cubic smoothstep contraction; no intermediate shoulders or outlet neck",
+    "casingControlPoints": [
+      [
+        480,
+        165
+      ],
+      [
+        740,
+        14
+      ]
+    ],
+    "casingTangents": [
+      0,
+      0
+    ],
+    "casingContractionStartMm": 480,
+    "casingBladeTipClearanceMm": 1.5,
+    "casingRotorEnvelopes": [
+      {
+        "stage": 1,
+        "rear": 559.3880952380952,
+        "radius": 129.86311581306228,
+        "backplateRadius": 114.70710106829458,
+        "shaftRadius": 9.87135170876318,
+        "radialScale": 0.7976849865667216
+      },
+      {
+        "stage": 2,
+        "rear": 642.3404761904761,
+        "radius": 60.40767048187368,
+        "backplateRadius": 51.445108095839004,
+        "shaftRadius": 5.545585476358952,
+        "radialScale": 0.4481281193017335
+      }
+    ],
+    "driveArchitecture": "single-motor-common-shaft",
+    "compressorMotorCount": 1,
+    "sharedRotorId": "compressor-common-rotor",
+    "commonShaft": {
+      "id": "compressor-common-shaft",
+      "front": 488.6666666666667,
+      "rear": 681,
+      "frontRadius": 9.87135170876318,
+      "rearRadius": 5.545585476358952,
+      "transitionFront": 565.4285714285714,
+      "transitionRear": 590,
+      "labelAnchorMm": [
+        602,
+        4.436468381087162,
+        0
+      ]
+    },
+    "rearBearing": {
+      "id": "compressor-rear-bearing-support",
+      "front": 668,
+      "rear": 678,
+      "supportX": 673,
+      "outerRadius": 11.5,
+      "boreRadius": 6.345585476358952,
+      "sleeveOuterRadius": 6.320585476358953,
+      "supportCount": 3,
+      "supportRadius": 1.2,
+      "labelAnchorMm": [
+        673,
+        10,
+        -4
+      ]
+    },
+    "motorSizing": "schematic-only",
+    "casingInside": [
+      [
+        480,
+        165
+      ],
+      [
+        481.25,
+        164.9895629605001
+      ],
+      [
+        482.5,
+        164.95838608045062
+      ],
+      [
+        483.75,
+        164.90667071752674
+      ],
+      [
+        485,
+        164.83461822940373
+      ],
+      [
+        486.25,
+        164.74242997375683
+      ],
+      [
+        487.5,
+        164.63030730826125
+      ],
+      [
+        488.75,
+        164.49845159059228
+      ],
+      [
+        490,
+        164.34706417842511
+      ],
+      [
+        491.25,
+        164.17634642943503
+      ],
+      [
+        492.5,
+        163.98649970129722
+      ],
+      [
+        493.75,
+        163.77772535168697
+      ],
+      [
+        495,
+        163.55022473827947
+      ],
+      [
+        496.25,
+        163.30419921875
+      ],
+      [
+        497.5,
+        163.0398501507738
+      ],
+      [
+        498.75,
+        162.75737889202605
+      ],
+      [
+        500,
+        162.45698680018208
+      ],
+      [
+        501.25,
+        162.13887523291706
+      ],
+      [
+        502.5,
+        161.80324554790624
+      ],
+      [
+        503.75,
+        161.45029910282489
+      ],
+      [
+        505,
+        161.0802372553482
+      ],
+      [
+        506.25,
+        160.69326136315146
+      ],
+      [
+        507.5,
+        160.28957278390988
+      ],
+      [
+        508.75,
+        159.8693728752987
+      ],
+      [
+        510,
+        159.43286299499317
+      ],
+      [
+        511.25,
+        158.98024450066853
+      ],
+      [
+        512.5,
+        158.51171875
+      ],
+      [
+        513.75,
+        158.02748710066282
+      ],
+      [
+        515,
+        157.52775091033226
+      ],
+      [
+        516.25,
+        157.01271153668355
+      ],
+      [
+        517.5,
+        156.4825703373919
+      ],
+      [
+        518.75,
+        155.93752867013256
+      ],
+      [
+        520,
+        155.37778789258078
+      ],
+      [
+        521.25,
+        154.80354936241181
+      ],
+      [
+        522.5,
+        154.21501443730085
+      ],
+      [
+        523.75,
+        153.6123844749232
+      ],
+      [
+        525,
+        152.99586083295404
+      ],
+      [
+        526.25,
+        152.3656448690686
+      ],
+      [
+        527.5,
+        151.72193794094218
+      ],
+      [
+        528.75,
+        151.06494140625
+      ],
+      [
+        530,
+        150.39485662266728
+      ],
+      [
+        531.25,
+        149.71188494786927
+      ],
+      [
+        532.5,
+        149.0162277395312
+      ],
+      [
+        533.75,
+        148.3080863553283
+      ],
+      [
+        535,
+        147.58766215293582
+      ],
+      [
+        536.25,
+        146.855156490029
+      ],
+      [
+        537.5,
+        146.11077072428313
+      ],
+      [
+        538.75,
+        145.35470621337336
+      ],
+      [
+        540,
+        144.58716431497496
+      ],
+      [
+        541.25,
+        143.8083463867632
+      ],
+      [
+        542.5,
+        143.0184537864133
+      ],
+      [
+        543.75,
+        142.21768787160048
+      ],
+      [
+        545,
+        141.40625
+      ],
+      [
+        546.25,
+        140.5843415292871
+      ],
+      [
+        547.5,
+        139.752163817137
+      ],
+      [
+        548.75,
+        138.90991822122496
+      ],
+      [
+        550,
+        138.0578060992262
+      ],
+      [
+        551.25,
+        137.196028808816
+      ],
+      [
+        552.5,
+        136.32478770766954
+      ],
+      [
+        553.75,
+        135.44428415346212
+      ],
+      [
+        555,
+        134.5547195038689
+      ],
+      [
+        556.25,
+        133.65629511656522
+      ],
+      [
+        557.5,
+        132.7492123492262
+      ],
+      [
+        558.75,
+        131.8336725595272
+      ],
+      [
+        560,
+        130.90987710514338
+      ],
+      [
+        561.25,
+        129.97802734375
+      ],
+      [
+        562.5,
+        129.0383246330223
+      ],
+      [
+        563.75,
+        128.0909703306355
+      ],
+      [
+        565,
+        127.13616579426491
+      ],
+      [
+        566.25,
+        126.17411238158569
+      ],
+      [
+        567.5,
+        125.2050114502731
+      ],
+      [
+        568.75,
+        124.22906435800238
+      ],
+      [
+        570,
+        123.24647246244879
+      ],
+      [
+        571.25,
+        122.25743712128755
+      ],
+      [
+        572.5,
+        121.2621596921939
+      ],
+      [
+        573.75,
+        120.26084153284309
+      ],
+      [
+        575,
+        119.25368400091034
+      ],
+      [
+        576.25,
+        118.2408884540709
+      ],
+      [
+        577.5,
+        117.22265625
+      ],
+      [
+        578.75,
+        116.1991887463729
+      ],
+      [
+        580,
+        115.17068730086481
+      ],
+      [
+        581.25,
+        114.137353271151
+      ],
+      [
+        582.5,
+        113.09938801490668
+      ],
+      [
+        583.75,
+        112.05699288980712
+      ],
+      [
+        585,
+        111.01036925352753
+      ],
+      [
+        586.25,
+        109.95971846374317
+      ],
+      [
+        587.5,
+        108.90524187812926
+      ],
+      [
+        588.75,
+        107.84714085436106
+      ],
+      [
+        590,
+        106.7856167501138
+      ],
+      [
+        591.25,
+        105.7208709230627
+      ],
+      [
+        592.5,
+        104.65310473088303
+      ],
+      [
+        593.75,
+        103.58251953125
+      ],
+      [
+        595,
+        102.50931668183887
+      ],
+      [
+        596.25,
+        101.43369754032486
+      ],
+      [
+        597.5,
+        100.35586346438325
+      ],
+      [
+        598.75,
+        99.27601581168923
+      ],
+      [
+        600,
+        98.19435593991807
+      ],
+      [
+        601.25,
+        97.11108520674499
+      ],
+      [
+        602.5,
+        96.02640496984526
+      ],
+      [
+        603.75,
+        94.94051658689406
+      ],
+      [
+        605,
+        93.85362141556668
+      ],
+      [
+        606.25,
+        92.76592081353834
+      ],
+      [
+        607.5,
+        91.67761613848431
+      ],
+      [
+        608.75,
+        90.58890874807976
+      ],
+      [
+        610,
+        89.5
+      ],
+      [
+        611.25,
+        88.41109125192024
+      ],
+      [
+        612.5,
+        87.3223838615157
+      ],
+      [
+        613.75,
+        86.23407918646166
+      ],
+      [
+        615,
+        85.14637858443331
+      ],
+      [
+        616.25,
+        84.05948341310592
+      ],
+      [
+        617.5,
+        82.97359503015475
+      ],
+      [
+        618.75,
+        81.88891479325501
+      ],
+      [
+        620,
+        80.80564406008193
+      ],
+      [
+        621.25,
+        79.72398418831078
+      ],
+      [
+        622.5,
+        78.64413653561674
+      ],
+      [
+        623.75,
+        77.56630245967511
+      ],
+      [
+        625,
+        76.49068331816113
+      ],
+      [
+        626.25,
+        75.41748046875
+      ],
+      [
+        627.5,
+        74.34689526911698
+      ],
+      [
+        628.75,
+        73.27912907693731
+      ],
+      [
+        630,
+        72.21438324988623
+      ],
+      [
+        631.25,
+        71.15285914563893
+      ],
+      [
+        632.5,
+        70.09475812187074
+      ],
+      [
+        633.75,
+        69.04028153625681
+      ],
+      [
+        635,
+        67.98963074647247
+      ],
+      [
+        636.25,
+        66.94300711019288
+      ],
+      [
+        637.5,
+        65.90061198509333
+      ],
+      [
+        638.75,
+        64.86264672884899
+      ],
+      [
+        640,
+        63.82931269913519
+      ],
+      [
+        641.25,
+        62.8008112536271
+      ],
+      [
+        642.5,
+        61.77734375
+      ],
+      [
+        643.75,
+        60.759111545929116
+      ],
+      [
+        645,
+        59.746315999089674
+      ],
+      [
+        646.25,
+        58.739158467156926
+      ],
+      [
+        647.5,
+        57.737840307806096
+      ],
+      [
+        648.75,
+        56.74256287871245
+      ],
+      [
+        650,
+        55.75352753755121
+      ],
+      [
+        651.25,
+        54.770935641997596
+      ],
+      [
+        652.5,
+        53.79498854972691
+      ],
+      [
+        653.75,
+        52.82588761841433
+      ],
+      [
+        655,
+        51.86383420573509
+      ],
+      [
+        656.25,
+        50.90902966936446
+      ],
+      [
+        657.5,
+        49.9616753669777
+      ],
+      [
+        658.75,
+        49.02197265625
+      ],
+      [
+        660,
+        48.090122894856634
+      ],
+      [
+        661.25,
+        47.16632744047281
+      ],
+      [
+        662.5,
+        46.2507876507738
+      ],
+      [
+        663.75,
+        45.343704883434796
+      ],
+      [
+        665,
+        44.445280496131076
+      ],
+      [
+        666.25,
+        43.55571584653788
+      ],
+      [
+        667.5,
+        42.67521229233046
+      ],
+      [
+        668.75,
+        41.803971191184004
+      ],
+      [
+        670,
+        40.9421939007738
+      ],
+      [
+        671.25,
+        40.090081778775044
+      ],
+      [
+        672.5,
+        39.247836182863
+      ],
+      [
+        673.75,
+        38.41565847071291
+      ],
+      [
+        675,
+        37.59375
+      ],
+      [
+        676.25,
+        36.782312128399525
+      ],
+      [
+        677.5,
+        35.98154621358671
+      ],
+      [
+        678.75,
+        35.19165361323684
+      ],
+      [
+        680,
+        34.412835685025044
+      ],
+      [
+        681.25,
+        33.64529378662664
+      ],
+      [
+        682.5,
+        32.8892292757169
+      ],
+      [
+        683.75,
+        32.14484350997097
+      ],
+      [
+        685,
+        31.41233784706418
+      ],
+      [
+        686.25,
+        30.69191364467173
+      ],
+      [
+        687.5,
+        29.98377226046881
+      ],
+      [
+        688.75,
+        29.288115052130763
+      ],
+      [
+        690,
+        28.605143377332723
+      ],
+      [
+        691.25,
+        27.93505859375
+      ],
+      [
+        692.5,
+        27.278062059057817
+      ],
+      [
+        693.75,
+        26.634355130931397
+      ],
+      [
+        695,
+        26.004139167045963
+      ],
+      [
+        696.25,
+        25.387615525076825
+      ],
+      [
+        697.5,
+        24.78498556269912
+      ],
+      [
+        698.75,
+        24.196450637588185
+      ],
+      [
+        700,
+        23.622212107419188
+      ],
+      [
+        701.25,
+        23.062471329867435
+      ],
+      [
+        702.5,
+        22.517429662608123
+      ],
+      [
+        703.75,
+        21.987288463316446
+      ],
+      [
+        705,
+        21.47224908966774
+      ],
+      [
+        706.25,
+        20.972512899337175
+      ],
+      [
+        707.5,
+        20.48828125
+      ],
+      [
+        708.75,
+        20.019755499331467
+      ],
+      [
+        710,
+        19.567137005006828
+      ],
+      [
+        711.25,
+        19.130627124701306
+      ],
+      [
+        712.5,
+        18.710427216090096
+      ],
+      [
+        713.75,
+        18.306738636848536
+      ],
+      [
+        715,
+        17.91976274465182
+      ],
+      [
+        716.25,
+        17.549700897175143
+      ],
+      [
+        717.5,
+        17.196754452093785
+      ],
+      [
+        718.75,
+        16.86112476708294
+      ],
+      [
+        720,
+        16.54301319981792
+      ],
+      [
+        721.25,
+        16.242621107973946
+      ],
+      [
+        722.5,
+        15.960149849226212
+      ],
+      [
+        723.75,
+        15.69580078125
+      ],
+      [
+        725,
+        15.449775261720504
+      ],
+      [
+        726.25,
+        15.22227464831306
+      ],
+      [
+        727.5,
+        15.01350029870278
+      ],
+      [
+        728.75,
+        14.823653570564971
+      ],
+      [
+        730,
+        14.652935821574886
+      ],
+      [
+        731.25,
+        14.501548409407718
+      ],
+      [
+        732.5,
+        14.36969269173872
+      ],
+      [
+        733.75,
+        14.257570026243172
+      ],
+      [
+        735,
+        14.16538177059627
+      ],
+      [
+        736.25,
+        14.093329282473263
+      ],
+      [
+        737.5,
+        14.041613919549377
+      ],
+      [
+        738.75,
+        14.010437039499891
+      ],
+      [
+        740,
+        14
+      ]
+    ],
+    "stages": [
+      {
+        "number": 1,
+        "plate": 559.2380952380952,
+        "back": 565.4285714285714,
+        "radius": 114.70710106829458,
+        "eye": 32.705084449235585,
+        "bladeInner": 31.10971447610214,
+        "bladeOuter": 129.86311581306228,
+        "heightIn": 27.23809523809524,
+        "heightOut": 11.761904761904763,
+        "hubStart": 522.0952380952381,
+        "hubShoulder": 532,
+        "shaftFront": 488.6666666666667,
+        "shaftRear": 565.4285714285714,
+        "diffuserStart": 569.1428571428571,
+        "diffuserEnd": 587.7142857142858,
+        "diffuserInner": 84.80480186588917,
+        "radialScale": 0.7976849865667216,
+        "shaftRadius": 9.87135170876318,
+        "bladeWidth": 2.0739809650734764,
+        "rootEmbedding": 0.6381479892533773,
+        "diffuserOuter": 124.4209562682216,
+        "diffuserWidth": 1.6751384717901154
+      },
+      {
+        "number": 2,
+        "plate": 642.1904761904761,
+        "back": 648.3809523809524,
+        "radius": 51.445108095839004,
+        "eye": 15.953361047141714,
+        "bladeInner": 15.012291996608074,
+        "bladeOuter": 60.40767048187368,
+        "heightIn": 33.42857142857143,
+        "heightOut": 13.61904761904762,
+        "hubStart": 598.8571428571429,
+        "hubShoulder": 608.7619047619048,
+        "shaftFront": 642.1904761904761,
+        "shaftRear": 675.6190476190476,
+        "diffuserStart": 652.0952380952381,
+        "diffuserEnd": 664.4761904761905,
+        "diffuserInner": 34.96014307742144,
+        "radialScale": 0.4481281193017335,
+        "shaftRadius": 5.545585476358952,
+        "bladeWidth": 1.1651331101845073,
+        "rootEmbedding": 0.35850249544138685,
+        "diffuserOuter": 54.61026973329017,
+        "diffuserWidth": 0.9410690505336404
+      }
+    ],
+    "removedDiscSurfaces": [
+      "compressor-shroud-1",
+      "compressor-return-diaphragm",
+      "compressor-shroud-2"
+    ],
+    "restoredBackplates": [
+      {
+        "stage": 1,
+        "front": 559.2380952380952,
+        "rear": 565.4285714285714,
+        "radius": 114.70710106829458,
+        "segments": 512
+      },
+      {
+        "stage": 2,
+        "front": 642.1904761904761,
+        "rear": 648.3809523809524,
+        "radius": 51.445108095839004,
+        "segments": 512
+      }
+    ],
+    "returnVaneCount": 0,
+    "returnDiaphragmSupportCount": 0,
+    "inletGuideVaneCount": 0
+  },
+  "shells": {
+    "profile": [
+      [
+        0,
+        506
+      ],
+      [
+        380,
+        506
+      ]
+    ],
+    "guides": [
+      {
+        "from": 1,
+        "to": 2,
+        "front": 1000,
+        "contractionEnd": 1100,
+        "rear": 1350,
+        "radialStart": 163.2,
+        "radialEnd": 87.2,
+        "linerRearRadius": 57.2,
+        "wall": 1.2,
+        "axialGap": 100,
+        "linerToCellsClearance": 0.7999999999999972,
+        "rearLinerToCellsClearance": 0.7999999999999972
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "front": 1350,
+        "contractionEnd": 1450,
+        "rear": 1670,
+        "radialStart": 183.2,
+        "radialEnd": 109.2,
+        "linerRearRadius": 79.2,
+        "wall": 1.2,
+        "axialGap": 100,
+        "linerToCellsClearance": 0.7999999999999972,
+        "rearLinerToCellsClearance": 0.7999999999999972
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "front": 1670,
+        "contractionEnd": 1770,
+        "rear": 2012,
+        "radialStart": 203.2,
+        "radialEnd": 120.2,
+        "linerRearRadius": 87.2,
+        "wall": 1.2,
+        "axialGap": 100,
+        "linerToCellsClearance": 0.7999999999999972,
+        "rearLinerToCellsClearance": 0.7999999999999972
+      }
+    ],
+    "cavities": [
+      {
+        "front": 1100,
+        "rear": 1350,
+        "innerRadius": 56,
+        "frontInnerRadius": 86,
+        "rearInnerRadius": 56
+      },
+      {
+        "front": 1450,
+        "rear": 1670,
+        "innerRadius": 78,
+        "frontInnerRadius": 108,
+        "rearInnerRadius": 78
+      },
+      {
+        "front": 1770,
+        "rear": 2012,
+        "innerRadius": 86,
+        "frontInnerRadius": 119,
+        "rearInnerRadius": 86
+      }
+    ],
+    "removedOverallInnerShell": true,
+    "statorSupport": {
+      "front": 232,
+      "rear": 288,
+      "inner": 243,
+      "radius": 248
+    },
+    "straightBore": 1000,
+    "length": 380,
+    "rearFlange": [
+      368,
+      380
+    ],
+    "fanTipClearance": 2
+  },
+  "plumbing": {
+    "units": "mm",
+    "stages": [
+      {
+        "stage": 1,
+        "airX": 718,
+        "wetX": 982,
+        "feedX": 994,
+        "feedHeaderX": 1022,
+        "returnX": 718,
+        "interfacesPerMedium": 1,
+        "feedFace": "inner conical wall, rear",
+        "returnFace": "inner conical wall, front",
+        "supplyGroup": "stages 1–2",
+        "interfaceAngles": {
+          "air": 0,
+          "cathode": 0,
+          "feed": 45,
+          "return": 200
+        },
+        "stubDepth": 4,
+        "aftSupplyTurn": {
+          "front": 1022,
+          "rear": 1036,
+          "radius": 127,
+          "degrees": 360,
+          "startAngle": 135,
+          "outerRadius": 3.3,
+          "innerRadius": 2.1,
+          "routing": "central header → one serial circumferential turn → central bore → rear inner-wall inlet",
+          "performanceClaim": false
+        },
+        "collectorRepresentation": "four independent short interface stubs; stack-internal passages omitted"
+      },
+      {
+        "stage": 2,
+        "airX": 1118,
+        "wetX": 1332,
+        "feedX": 1344,
+        "feedHeaderX": 1372,
+        "returnX": 1118,
+        "interfacesPerMedium": 1,
+        "feedFace": "inner conical wall, rear",
+        "returnFace": "inner conical wall, front",
+        "supplyGroup": "stages 1–2",
+        "interfaceAngles": {
+          "air": 0,
+          "cathode": 0,
+          "feed": 45,
+          "return": 200
+        },
+        "stubDepth": 4,
+        "aftSupplyTurn": {
+          "front": 1372,
+          "rear": 1386,
+          "radius": 147,
+          "degrees": 360,
+          "startAngle": 135,
+          "outerRadius": 3.3,
+          "innerRadius": 2.1,
+          "routing": "central header → one serial circumferential turn → central bore → rear inner-wall inlet",
+          "performanceClaim": false
+        },
+        "collectorRepresentation": "four independent short interface stubs; stack-internal passages omitted"
+      },
+      {
+        "stage": 3,
+        "airX": 1468,
+        "wetX": 1652,
+        "feedX": 1664,
+        "feedHeaderX": 1692,
+        "returnX": 1468,
+        "interfacesPerMedium": 1,
+        "feedFace": "inner conical wall, rear",
+        "returnFace": "inner conical wall, front",
+        "supplyGroup": "stages 3–4",
+        "interfaceAngles": {
+          "air": 0,
+          "cathode": 0,
+          "feed": 45,
+          "return": 200
+        },
+        "stubDepth": 4,
+        "aftSupplyTurn": {
+          "front": 1692,
+          "rear": 1706,
+          "radius": 167,
+          "degrees": 360,
+          "startAngle": 135,
+          "outerRadius": 3.3,
+          "innerRadius": 2.1,
+          "routing": "central header → one serial circumferential turn → central bore → rear inner-wall inlet",
+          "performanceClaim": false
+        },
+        "collectorRepresentation": "four independent short interface stubs; stack-internal passages omitted"
+      },
+      {
+        "stage": 4,
+        "airX": 1788,
+        "wetX": 1994,
+        "feedX": 2006,
+        "feedHeaderX": 2034,
+        "returnX": 1788,
+        "interfacesPerMedium": 1,
+        "feedFace": "inner conical wall, rear",
+        "returnFace": "inner conical wall, front",
+        "supplyGroup": "stages 3–4",
+        "interfaceAngles": {
+          "air": 0,
+          "cathode": 0,
+          "feed": 45,
+          "return": 200
+        },
+        "stubDepth": 4,
+        "aftSupplyTurn": {
+          "front": 2034,
+          "rear": 2048,
+          "radius": 187.2,
+          "degrees": 360,
+          "startAngle": 90,
+          "outerRadius": 3.3,
+          "innerRadius": 2.1,
+          "routing": "central header → one serial circumferential turn → central bore → rear inner-wall inlet",
+          "performanceClaim": false
+        },
+        "collectorRepresentation": "four independent short interface stubs; stack-internal passages omitted"
+      }
+    ],
+    "portCounts": {
+      "air": 4,
+      "cathode": 4,
+      "hydrogen": 4,
+      "return": 4
+    },
+    "independentModules": 4,
+    "pressureCircuitsSeparate": true,
+    "centralAir": {
+      "outerRadius": 18,
+      "innerRadius": 14,
+      "end": 2128
+    },
+    "hydrogenHeaders": {
+      "feedRadius": 35,
+      "feedAngle": 135,
+      "feedLocation": "stack central bore, outside air main",
+      "sideInletStage": 2,
+      "teeX": 1412,
+      "branches": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "tailConnection": "anode recycle only",
+      "returnRadius": 30,
+      "returnAngle": 225
+    },
+    "sealedCoolingGuidePenetrations": [
+      {
+        "medium": "feed",
+        "centre": [
+          1412,
+          -94.14584031752864,
+          94.14584031752867
+        ],
+        "outerRadius": 5.2,
+        "length": 5
+      },
+      {
+        "medium": "air",
+        "centre": [
+          1118,
+          85.04000000062211,
+          0
+        ],
+        "outerRadius": 6.2,
+        "length": 5
+      },
+      {
+        "medium": "cathode",
+        "centre": [
+          1332,
+          59.35999999876049,
+          0
+        ],
+        "outerRadius": 6.4,
+        "length": 5
+      },
+      {
+        "medium": "feed",
+        "centre": [
+          1344,
+          40.95562476687801,
+          40.955624766878
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      },
+      {
+        "medium": "return",
+        "centre": [
+          1118,
+          -79.91146047113656,
+          -29.085392988233938
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      },
+      {
+        "medium": "air",
+        "centre": [
+          1468,
+          106.74545454550602,
+          0
+        ],
+        "outerRadius": 6.2,
+        "length": 5
+      },
+      {
+        "medium": "cathode",
+        "centre": [
+          1652,
+          81.65454545464482,
+          0
+        ],
+        "outerRadius": 6.4,
+        "length": 5
+      },
+      {
+        "medium": "feed",
+        "centre": [
+          1664,
+          56.58139898154196,
+          56.581398981541945
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      },
+      {
+        "medium": "return",
+        "centre": [
+          1468,
+          -100.30791593809118,
+          -36.509095662741565
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      },
+      {
+        "medium": "air",
+        "centre": [
+          1788,
+          117.74545454528356,
+          0
+        ],
+        "outerRadius": 6.2,
+        "length": 5
+      },
+      {
+        "medium": "cathode",
+        "centre": [
+          1994,
+          89.65454545582632,
+          0
+        ],
+        "outerRadius": 6.4,
+        "length": 5
+      },
+      {
+        "medium": "feed",
+        "centre": [
+          2006,
+          62.23825323103434,
+          62.23825323103433
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      },
+      {
+        "medium": "return",
+        "centre": [
+          1788,
+          -110.64453476639451,
+          -40.27131723919957
+        ],
+        "outerRadius": 4.5,
+        "length": 5
+      }
+    ],
+    "separators": [
+      {
+        "key": "anode",
+        "front": 2038,
+        "rear": 2068,
+        "centre": [
+          2053,
+          -65,
+          70
+        ],
+        "radius": 18,
+        "baffles": 2,
+        "drainOutlet": [
+          2182,
+          -114,
+          70
+        ]
+      },
+      {
+        "key": "cathode",
+        "front": 2048,
+        "rear": 2098,
+        "centre": [
+          2073,
+          65,
+          45
+        ],
+        "radius": 20,
+        "baffles": 2,
+        "drainOutlet": [
+          2182,
+          14,
+          45
+        ]
+      }
+    ],
+    "independentDrainCount": 2,
+    "cathodeTailGasOutlet": [
+      2182,
+      65,
+      45
+    ],
+    "pump": {
+      "front": 2078,
+      "rear": 2118,
+      "centreYZ": [
+        -65,
+        70
+      ],
+      "radius": 20
+    },
+    "internalChannelStatus": "independent interface stubs only; no external air-exhaust or feed-return stack bypass"
+  },
+  "supportFrame": {
+    "railShape": "straight-axis-parallel",
+    "railRadius": 321,
+    "railProfile": [
+      [
+        700,
+        321
+      ],
+      [
+        2012,
+        321
+      ]
+    ],
+    "railDepth": 30,
+    "railWidth": 24,
+    "railInnerRadiusMin": 306,
+    "railOuterRadiusMax": 336,
+    "railFront": 700,
+    "railRear": 2012,
+    "railCount": 3,
+    "railAngles": [
+      0,
+      120,
+      240
+    ],
+    "installationSegment": "stacks",
+    "frontCasingConnection": false,
+    "rearLoadRing": false,
+    "loadRing": {
+      "centreX": 1350,
+      "front": 1336,
+      "rear": 1364,
+      "inner": 302,
+      "outer": 332
+    },
+    "aircraftMounts": {
+      "angles": [
+        0,
+        120,
+        240
+      ],
+      "radialEnd": 412,
+      "tubeOuter": 16,
+      "tubeInner": 10,
+      "flangeRadius": 30,
+      "flangeThickness": 8
+    },
+    "wireAngle": 240,
+    "wireMountBypass": 7.5,
+    "cradles": [
+      {
+        "stage": 1,
+        "frontSeat": 712,
+        "rearSeat": 988,
+        "slotLength": 13.2,
+        "railCenterRadius": 321,
+        "frontBraceSpan": 107.19999999999999,
+        "frontBraceRadialBounds": [
+          196.8,
+          321
+        ],
+        "mountAngles": [
+          0,
+          120,
+          240
+        ],
+        "inwardWebs": false,
+        "strapSectorDegrees": 4.4,
+        "strapInnerOffset": 0.05,
+        "strapOuterOffset": 1.1,
+        "supportArrangement": "external-conical-straps-and-collars"
+      },
+      {
+        "stage": 2,
+        "frontSeat": 1112,
+        "rearSeat": 1338,
+        "slotLength": 13.2,
+        "railCenterRadius": 321,
+        "frontBraceSpan": 87.44,
+        "frontBraceRadialBounds": [
+          216.56,
+          321
+        ],
+        "mountAngles": [
+          0,
+          120,
+          240
+        ],
+        "inwardWebs": false,
+        "strapSectorDegrees": 4.4,
+        "strapInnerOffset": 0.05,
+        "strapOuterOffset": 1.1,
+        "supportArrangement": "external-conical-straps-and-collars"
+      },
+      {
+        "stage": 3,
+        "frontSeat": 1462,
+        "rearSeat": 1658,
+        "slotLength": 13.2,
+        "railCenterRadius": 321,
+        "frontBraceSpan": 67.63636363636363,
+        "frontBraceRadialBounds": [
+          236.36363636363637,
+          321
+        ],
+        "mountAngles": [
+          0,
+          120,
+          240
+        ],
+        "inwardWebs": false,
+        "strapSectorDegrees": 4.4,
+        "strapInnerOffset": 0.05,
+        "strapOuterOffset": 1.1,
+        "supportArrangement": "external-conical-straps-and-collars"
+      },
+      {
+        "stage": 4,
+        "frontSeat": 1783.2,
+        "rearSeat": 1998.8,
+        "slotLength": 14,
+        "railCenterRadius": 321,
+        "frontBraceSpan": 43.80000000000001,
+        "frontBraceRadialBounds": [
+          260.2,
+          321
+        ],
+        "mountAngles": [
+          0,
+          120,
+          240
+        ],
+        "inwardWebs": false,
+        "strapSectorDegrees": 4.4,
+        "strapInnerOffset": 0.05,
+        "strapOuterOffset": 1.2100000000000002,
+        "supportArrangement": "external-conical-straps-and-collars"
+      }
+    ]
+  },
+  "frontInstallation": {
+    "independentOfStackRails": true,
+    "armCount": 6,
+    "armAnglesDeg": [
+      20,
+      80,
+      140,
+      200,
+      260,
+      320
+    ],
+    "armPitchDeg": 60,
+    "armFacingWidthMm": [
+      28,
+      18
+    ],
+    "armSection": "streamlined-solid-strut",
+    "armCenterline": "straight",
+    "fanAttachmentPlane": 380,
+    "fanRingInnerRadius": 500,
+    "fanRingOuterRadius": 525,
+    "blueFlange": [
+      470,
+      479.85
+    ],
+    "goldFlange": [
+      480.15,
+      490
+    ],
+    "jointOuterRadius": 195,
+    "jointBoltCount": 12,
+    "fanBoltCount": 24,
+    "realThroughBores": true,
+    "blueBore": 165,
+    "compressorBoreFollowsCasing": true,
+    "freeCoolantSectorDeg": [
+      90,
+      135
+    ]
+  },
+  "motorHeatRecovery": {
+    "jacket": [
+      294,
+      411
+    ],
+    "jacketRadii": [
+      144,
+      150
+    ],
+    "turnCount": 2,
+    "feedThroughs": [
+      300,
+      405
+    ],
+    "railAngle": 120,
+    "pump": [
+      1200,
+      1223
+    ],
+    "preheater": [
+      1372,
+      1404
+    ],
+    "hydrogenInlet": [
+      1350,
+      2.4309238963074962e-14,
+      397
+    ],
+    "supplyTee": [
+      1412,
+      -24.74873734152916,
+      24.748737341529164
+    ],
+    "hydrogenInletPhase": "gas downstream of external vaporizer",
+    "flow": "motor jacket → coolant line → separated heat exchanger → circulation pump → jacket"
+  },
+  "stage0Recuperation": {
+    "scheme": "A2-31F-annular-serpentine-recuperator",
+    "stage0AxialRangeMm": [
+      576,
+      688
+    ],
+    "stage0OuterRadiusMm": 193.2,
+    "returnDuctAnglesDeg": [
+      60,
+      300
+    ],
+    "returnDuctRadiusMm": 286,
+    "reactionConditionerAxialRangeMm": [
+      772,
+      868
+    ],
+    "valves": [
+      "V0-1",
+      "V0-2",
+      "Vr",
+      "Vs1",
+      "Vs2",
+      "Vs3"
+    ]
+  },
+  "variableIntakes": {
+    "stages": [
+      2,
+      3,
+      4
+    ],
+    "petalsPerStage": 24,
+    "pose": {
+      "opening": 0.28,
+      "pitchDeg": 0,
+      "yawDeg": 0
+    },
+    "deflectionRangeDeg": [
+      -5,
+      5
+    ],
+    "articulation": "independent aperture and two-axis deflection; shared browser/validation solver"
+  },
+  "parts": 133,
+  "broadPhasePairs": 8778,
+  "exactPairs": 1012,
+  "collisions": [],
+  "fluidChecks": {
+    "cathodeCircuit": {
+      "connectedComponents": 2,
+      "obstructions": [],
+      "expectedComponents": 2
+    },
+    "anodeCircuit": {
+      "connectedComponents": 1,
+      "obstructions": [],
+      "expectedComponents": 1
+    },
+    "motorCoolant": {
+      "connectedComponents": 1,
+      "obstructions": [],
+      "expectedComponents": 1
+    }
+  },
+  "errors": []
+}
