@@ -6,6 +6,14 @@ type FrontLayers = { nacelle:boolean; compressorCase:boolean };
 const TAU = 2 * Math.PI;
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 const finCount = 28;
+const finStart = 461;
+const finLength = 222;
+
+export function coneFinHeightAt(x:number) {
+  const t = THREE.MathUtils.clamp((x - finStart) / finLength, 0, 1);
+  const crown = Math.sin(Math.PI * t) ** 2;
+  return 22 * crown * (1.45 - .45 * crown);
+}
 
 export function coneRadiusAt(x:number) {
   const t = THREE.MathUtils.clamp((x - 438) / 302, 0, 1);
@@ -82,29 +90,28 @@ function finGeometry() {
   const points:number[] = [];
   const faces:number[] = [];
   const segments = 56;
-  const sides = 6;
+  // Individual strips keep the bevel highlights distinct from the blade walls.
+  const profile = [[0, -1], [.08, -.70], [.88, -.49], [1, -.28],
+    [1, .28], [.88, .49], [.08, .70], [0, 1]];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
-    const x = 461 + 222 * t;
+    const x = finStart + finLength * t;
     const r = coneRadiusAt(x);
-    const fade = Math.sin(Math.PI * t);
-    const height = .18 + 12 * fade;
-    const w = .82 + .66 * fade;
-    const section = [[0, -w], [.84 * height, -.62 * w], [height, -.31 * w],
-      [height, .31 * w], [.84 * height, .62 * w], [0, w]];
-    for (const [offset, tangent] of section) {
-      const a = tangent / (r + offset);
-      points.push(x, (r + offset) * Math.cos(a), (r + offset) * Math.sin(a));
+    const height = coneFinHeightAt(x);
+    const halfWidth = .88 + 1.15 * Math.sin(Math.PI * t);
+    for (let side = 0; side < profile.length; side++) {
+      const first = points.length / 3;
+      for (const j of [side, (side + 1) % profile.length]) {
+        const [h,w] = profile[j];
+        const radius = r + h * height;
+        const angle = w * halfWidth / radius;
+        points.push(x, radius * Math.cos(angle), radius * Math.sin(angle));
+      }
+      if (i > 0) {
+        const prev = first - profile.length * 2;
+        faces.push(prev, prev + 1, first + 1, prev, first + 1, first);
+      }
     }
-    if (i === 0) continue;
-    for (let s = 0; s < sides; s++) {
-      const a = (i - 1) * sides + s;
-      const b = (i - 1) * sides + (s + 1) % sides;
-      faces.push(a, b, b + sides, a, b + sides, a + sides);
-    }
-  }
-  for (let i = 1; i + 1 < sides; i++) {
-    faces.push(0, i + 1, i, segments * sides, segments * sides + i, segments * sides + i + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));

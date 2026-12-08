@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPlateMaterials, FIN_REAR_FRACTION, FIN_STROKE, FIN_WIDTH_FRACTION, makePlateParts } from './plate';
 
 export interface StackStage {
   index: number;
@@ -31,7 +32,7 @@ export const STAGES: StackStage[] = profiles.map(([l, i0, i1, o0, o1, count], i)
   nextFront += length + 80;
   return { index: i + 1, front, rear: front + length, length, innerFront: .8 * i0,
     innerRear: .8 * i1, outerFront: .8 * o0, outerRear: .8 * o1, count,
-    finFront: front + length * .71, finRear: front + length * .88, finTravel: .8 * o1 * .12 };
+    finFront: front + length * (FIN_REAR_FRACTION - FIN_WIDTH_FRACTION), finRear: front + length * FIN_REAR_FRACTION, finTravel: FIN_STROKE };
 });
 
 export function radiusAt(s: StackStage, x: number, side: 'inner' | 'outer' = 'outer') {
@@ -45,10 +46,16 @@ export const hoodFront = (s: StackStage) => s.front + s.length * .54;
 /** Inner surface of the fixed external scoop. */
 export function inletHoodRadius(s: StackStage, x: number) {
   const next = STAGES[s.index];
-  const lip = Math.max(next?.outerFront ?? s.outerFront,
-    radiusAt(s, s.finFront) + s.finTravel + 8);
-  const t = clamp((x - hoodFront(s)) / ((next?.front ?? s.rear + 80) - hoodFront(s)), 0, 1);
-  return lerp(lip + 3, (next?.outerFront ?? s.outerRear) + 1.4, ease(t));
+  const front = hoodFront(s), exit = next?.front ?? s.rear + 80;
+  const outlet = (next?.outerFront ?? s.outerRear) + 1.4;
+  // Follow the envelope along the entire sweep. The outlet contracts only
+  // after the rear edge of the last deployed blade.
+  const clearance = 6.5;
+  if (x <= s.finRear) return Math.max(outlet, radiusAt(s,x) + s.finTravel + clearance)
+    + 1.8 * (1 - clamp((x-front)/(s.finRear-front),0,1));
+  const shoulder = Math.max(outlet, radiusAt(s,s.finRear) + s.finTravel + clearance);
+  const t = clamp((x-s.finRear)/(exit-s.finRear),0,1);
+  return lerp(shoulder, outlet, ease(t));
 }
 
 /** Outer surface separating the spent core air from the outer inlet stream. */
@@ -62,39 +69,6 @@ function polar(x: number, r: number, a: number) {
   return new V(x, r * Math.cos(a), r * Math.sin(a));
 }
 
-type XY = [number, number];
-type Facets = number[];
-function tri(vertices: Facets, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
-  vertices.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-}
-function geometry(vertices: Facets) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-// Side faces of each cell are individual flat radial plates. Profiles may
-// include a notch for a slide so the retracted blade occupies a real pocket.
-function slab(vertices: Facets, polygon: XY[], a: number, b: number) {
-  const low = polygon.map(([x, r]) => polar(x, r, a));
-  const high = polygon.map(([x, r]) => polar(x, r, b));
-  const p = polygon.map(([x, r]) => new THREE.Vector2(x, r));
-  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(p, [])) {
-    tri(vertices, low[k], low[j], low[i]);
-    tri(vertices, high[i], high[j], high[k]);
-  }
-  for (let i = 0; i < p.length; i++) {
-    const j = (i + 1) % p.length;
-    tri(vertices, low[i], low[j], high[j]);
-    tri(vertices, low[i], high[j], high[i]);
-  }
-}
-
-function wall(a: number, b: number, lo: (x: number) => number, hi: (x: number) => number): XY[] {
-  return [[a, lo(a)], [b, lo(b)], [b, hi(b)], [a, hi(a)]];
-}
-
 function metal(color: string, metalness: number, roughness: number) {
   return new THREE.MeshStandardMaterial({ color, metalness, roughness });
 }
@@ -105,9 +79,7 @@ function makeMaterials() {
   hood.opacity = .27;
   hood.depthWrite = false;
   return {
-    graphite: metal('#36454a', .34, .57), plate: metal('#65767b', .56, .40),
-    membrane: metal('#4a9191', .23, .52), fin: metal('#cf854b', .70, .36),
-    guide: metal('#cdd8db', .69, .34), retainer: metal('#647980', .68, .38),
+    ...createPlateMaterials(),
     hood, collector: metal('#7a8e97', .56, .43), lip: metal('#a6bac3', .65, .34),
     air: metal('#168bca', .4, .34), wet: metal('#75b7c6', .36, .36),
     h2: metal('#239b65', .35, .34), ret: metal('#a2d4b4', .32, .36),
@@ -125,60 +97,40 @@ function newGroup(parent: THREE.Object3D, name: string) {
   return g;
 }
 
-type Batch = { mesh: THREE.InstancedMesh; s: StackStage; moving: boolean };
-function updateBatch({ mesh, s, moving }: Batch, travel: number) {
+type Batch = { mesh: THREE.InstancedMesh; s: StackStage; moving: boolean; cutAngle?: number };
+function updateBatch({ mesh, s, moving, cutAngle }: Batch, travel: number) {
   const matrix = new THREE.Matrix4();
-  for (let k = 0; k < s.count; k++) {
-    const i = (k + s.count / 2) % s.count;
-    const a = angleForCell(s, i);
+  const count = cutAngle === undefined ? s.count : 1;
+  const x = (s.front+s.rear)/2;
+  const center = (s.outerFront+s.innerFront+s.innerRear+s.outerRear)/4;
+  const r = center + (moving ? s.finTravel*travel : 0);
+  for (let k = 0; k < count; k++) {
+    // Interior of the retained half first. The two boundary plates are
+    // replaced by the exact stepped sections when the housing opens.
+    const a = cutAngle ?? angleForCell(s, (k + s.count/2 + 1) % s.count);
     matrix.makeRotationX(a);
-    if (moving) matrix.setPosition(0, s.finTravel * travel * Math.cos(a), s.finTravel * travel * Math.sin(a));
-    mesh.setMatrixAt(k, matrix);
+    matrix.setPosition(x, r*Math.cos(a), r*Math.sin(a));
+    mesh.setMatrixAt(k,matrix);
   }
-  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceMatrix.needsUpdate=true;
 }
 
 function addCellBank(parent: THREE.Group, s: StackStage, m: Materials, batches: Batch[]) {
-  const carbon: Facets = [], plate: Facets = [], membranes: Facets = [], rails: Facets = [], fins: Facets = [];
-  const p = TAU / s.count;
-  const inner = (x: number) => radiusAt(s, x, 'inner');
-  const outer = (x: number) => radiusAt(s, x, 'outer');
-  const f = s.finFront, r = s.finRear, f0 = f - 1.8, r0 = r + 1.8;
-  const well = (x: number) => outer(x) - s.finTravel - 6;
-  const full = wall(s.front, s.rear, inner, outer);
-  // The slot is in the dry peripheral edge on one plate side. Both cell
-  // faces retain their full planform around the slot.
-  slab(carbon, full, -.349 * p, -.134 * p);
-  slab(membranes, full, -.134 * p, -.09 * p);
-  slab(plate, full, .19 * p, .349 * p);
-  const pocket: XY[] = [[s.front, inner(s.front)], [s.rear, inner(s.rear)],
-    [s.rear, outer(s.rear)], [r0, outer(r0)], [r0, well(r0)],
-    [f0, well(f0)], [f0, outer(f0)], [s.front, outer(s.front)]];
-  slab(plate, pocket, -.09 * p, .19 * p);
-  const faces = wall(f0, r0, well, x => outer(x) - .18);
-  slab(rails, faces, -.09 * p, -.037 * p);
-  slab(rails, faces, .147 * p, .19 * p);
-  const blade: XY[] = [[f, well(f) + .7], [r, well(r) + .7],
-    [r, outer(r) - 2.4], [r - 2.7, outer(r - 2.7) - .65],
-    [f + 2.7, outer(f + 2.7) - .65], [f, outer(f) - 2.4]];
-  slab(fins, blade, .005 * p, .105 * p);
-
-  for (const [label, vertices, mat, moving] of [
-    ['石墨侧板', carbon, m.graphite, false], ['单极板与干边槽底', plate, m.plate, false],
-    ['膜电极', membranes, m.membrane, false], ['固定导槽', rails, m.guide, false],
-    ['径向活动翅片', fins, m.fin, true],
-  ] as const) {
-    const mesh = new THREE.InstancedMesh(geometry(vertices), mat, s.count);
-    mesh.name = `第${s.index}级 · ${label}`;
-    mesh.frustumCulled = false;
-    if (moving) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    parent.add(mesh);
-    const batch = { mesh, s, moving };
-    updateBatch(batch, 0);
-    batches.push(batch);
+  for(const face of ['exterior','cut','reverseCut'] as const) {
+    const cutAngle=face==='exterior'?undefined:face==='cut'?0:Math.PI;
+    for(const part of makePlateParts(s,face)){
+      const mesh = new THREE.InstancedMesh(part.geometry, m[part.material], cutAngle===undefined?s.count:1);
+      mesh.name = `第${s.index}级 · ${part.label}`;
+      mesh.frustumCulled = false;
+      mesh.visible = cutAngle===undefined;
+      if (part.moving) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      parent.add(mesh);
+      const batch = {mesh,s,moving:part.moving,cutAngle};
+      updateBatch(batch,0);
+      batches.push(batch);
+    }
   }
 }
-
 // Closed, thin shell sector. The optional aperture is split at exact angular
 // and axial boundaries rather than drawing a pipe through a continuous wall.
 function shellSector(parent: THREE.Group, name: string, x0: number, x1: number,
@@ -434,7 +386,10 @@ export function createStacks() {
       casing.visible = (focus === 'all' || s.index < max) && layers.hood;
       nearCells.visible = near.visible = !section;
     }
-    batches.forEach(({ mesh, s }) => { mesh.count = section ? s.count / 2 : s.count; });
+    for(const {mesh,s,cutAngle} of batches) {
+      if(cutAngle===undefined) mesh.count=section?s.count/2-1:s.count;
+      else mesh.visible=section;
+    }
   }
   function setTravel(t: number) {
     const travel = clamp(t, 0, 1);

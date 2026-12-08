@@ -12,7 +12,7 @@ const views = [
   { id: 'pair', title: '两级换热气流', icon: Wind }
 ] as const;
 const captions: Record<Mode, string> = {
-  all: '五级凸台电堆', preheat: '压气机锥壳与一级入口', cell: '单极板与径向滑出翅片', pair: '一级电堆 → 二级冷却入口'
+  all: '五级凸台电堆', preheat: '压气机锥壳与一级入口', cell: '单电池局部剖面与活动翅片', pair: '一级电堆 → 二级冷却入口'
 };
 const layerNames: [keyof Layers, string][] = [
   ['nacelle', '前端短机匣'], ['compressorCase','压气机锥壳与固定翅片'],
@@ -46,6 +46,8 @@ function App() {
     else location.hash=next;
   }
   const percent = Math.round(travel*100);
+  const extension = Number((travel * STAGES[0].finTravel).toFixed(1));
+  const cellFinWidth = Math.round(STAGES[0].finRear - STAGES[0].finFront);
   return <div className="app">
     <header className="topbar">
       <div className="identity"><div className="brand"><Aperture size={25} strokeWidth={1.6}/></div><h1>氢能燃料电池发动机</h1></div>
@@ -64,13 +66,13 @@ function App() {
       <aside>
         <div className="panel-title"><SlidersHorizontal size={17}/><h2>观察设置</h2></div>
         <section className="control-block">
-          <div className="section-title"><h3>活动翅片行程</h3><output htmlFor="travel">{percent}<small>%</small></output></div>
-          <input id="travel" type="range" aria-label="活动翅片行程" min="0" max="100" step="1" value={percent} style={{'--progress':percent+'%'} as CSSProperties} onChange={e=>setTravel(e.currentTarget.valueAsNumber/100)}/>
+          <div className="section-title"><h3>活动翅片行程</h3><output htmlFor="travel">{extension}<small> mm</small></output></div>
+          <input id="travel" type="range" aria-label="活动翅片行程" aria-valuetext={`${percent}%，伸出 ${extension} 毫米`} min="0" max="100" step="1" value={percent} style={{'--progress':percent+'%'} as CSSProperties} onChange={e=>setTravel(e.currentTarget.valueAsNumber/100)}/>
           <div className="ends"><button aria-pressed={percent===0} onClick={()=>setTravel(0)}><ArrowDownToLine size={13}/>常态收回</button><button aria-pressed={percent===100} onClick={()=>setTravel(1)}><ArrowUpFromLine size={13}/>高空展开</button></div>
         </section>
         {mode!=='cell'&&<section className="control-block"><h3>剖切方式</h3><div className="seg">{[true,false].map(val=><button key={String(val)} aria-pressed={section===val} onClick={()=>setSections(old=>({...old,[mode]:val}))}>{val?'轴向半剖':'完整外观'}</button>)}</div></section>}
         {mode==='all'&&<section className="control-block"><h3>电堆轴向尺寸</h3><div className="stage-list">{STAGES.map((s,i)=><div key={s.index}><span><b>{numerals[i]}</b>级</span><div className="dim-line"><i style={{width:Math.round(s.length/240*100)+'%'}}/></div><span>{Number(s.length.toFixed(1))} mm</span></div>)}</div><p className="note">相邻电堆端面净距 80 mm</p></section>}
-        {mode==='cell'&&<section className="control-block"><h3>单片结构</h3><p>翅片安装在单极板外缘靠后的一段。拖动行程滑块，能看到翅片沿固定座导槽向外滑动，根部始终留在槽内。</p></section>}
+        {mode==='cell'&&<section className="control-block"><h3>一级单片</h3><p>翅片宽 {cellFinWidth} mm，占极板轴向宽度的 40%。收回时与极板外缘齐平，完全展开时径向伸出 {STAGES[0].finTravel} mm。</p></section>}
         {animates&&<section className="control-block"><div className="section-title"><h3>气流路径</h3><button className="play" aria-label={playing?'暂停气流':'播放气流'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={13}/>:<Play size={13}/>} {playing?'暂停':'播放'}</button></div><ul className="legend"><li><i className="cold"/>外侧冷却来流</li><li><i className="hot"/>{mode==='pair'?'受热气流进入二级冷却通道':'受热气流进入一级冷却通道'}</li>{mode==='pair'&&<li><i className="exhaust"/>一级堆内排气进入中心导流道</li>}</ul><p>{mode==='pair'?'来流沿一级单片外缘掠过活动翅片，再由二级固定罩导入板间冷却通道。':'前方主电机通过壳体接合面把热量传至锥壳。空气掠过锥壳的固定翅片，流向一级电堆。'}</p><p className="note">颜色示意空气吸热过程。</p></section>}
         {(mode==='all'||mode==='preheat')&&<details className="control-block layer-block"><summary>部件显隐</summary><div>{layerNames.map(([id,label])=><label className="check" key={id}><input type="checkbox" checked={layers[id]} onChange={e=>{const value=e.currentTarget.checked;setLayers(old=>({...old,[id]:value}));}}/><span><Check size={11}/></span>{label}</label>)}</div></details>}
         <div className="control-block bottom-set"><label className="check"><input type="checkbox" checked={marks} onChange={e=>setMarks(e.currentTarget.checked)}/><span><Check size={11}/></span>部件标注</label></div>
