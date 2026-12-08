@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { fuelSidePort } from './stacks';
+import { firstInletGlandWall, firstInletPorts } from './firstInlet';
 
 type Mode = 'ground' | 'altitude';
 const V = (x:number,y:number,z:number) => new THREE.Vector3(x,y,z);
 const tau = 2*Math.PI;
-const motorPass = {front:330, rear:367, radius:152, tube:3, gap:.048};
-const valveX = motorPass.front, valveY = 18.5, coolantZ = 185;
+const motorPass = {stations:[312,335,358,381], radius:152, tube:3, gap:.055};
+const valveX = 330, returnX = 367, valveY = 18.5, coolantZ = 185;
+const mountingAngle = -Math.PI/28;
 
 function finish(color:string, metalness:number, roughness:number) {
   const material = new THREE.MeshStandardMaterial({color,metalness,roughness});
@@ -15,12 +18,12 @@ function finish(color:string, metalness:number, roughness:number) {
 export function createMotorCooling() {
   const group = new THREE.Group();
   group.name = '电机环形液冷回路与液氢换热器';
-  // Local +Z points between the motor fins. Both tube risers depart through
-  // this gap; the two complete circumferential passes follow the actual bores.
-  group.rotation.x = -Math.PI/28;
+  // Local +Z points between the motor fins. The risers and all three
+  // crossover elbows use this uninterrupted angular gap.
+  group.rotation.x = mountingAngle;
   const coolant = finish('#2da9b3',.42,.32);
-  const fuelIn = finish('#307d56',.38,.34);
-  const fuelOut = finish('#72b890',.38,.34);
+  const fuelIn = finish('#216e62',.50,.32);
+  const fuelOut = finish('#38ad6e',.40,.34);
   const alloy = finish('#99aab3',.68,.31);
   const dark = finish('#445962',.50,.36);
   const flangeMetal = finish('#718b97',.67,.30);
@@ -62,23 +65,24 @@ export function createMotorCooling() {
     path.add(new THREE.LineCurve3(p,points[points.length-1]));
     return path;
   }
-  const {front,rear,radius,tube,gap} = motorPass;
+  const {stations,radius,tube,gap} = motorPass;
   const at = (x:number,a:number)=>V(x,radius*Math.sin(a),radius*Math.cos(a));
   function horseshoe(x:number, sign:number) {
     const points=Array.from({length:129},(_,i)=>at(x,sign*(gap+(tau-2*gap)*i/128)));
     return new THREE.CatmullRomCurve3(points);
   }
-  pipe('前周向冷却管',horseshoe(front,-1),180,tube,coolant);
-  pipe('后周向冷却管',horseshoe(rear,1),180,tube,coolant);
+  stations.forEach((x,j)=>{
+    pipe(`电机第${j+1}道周向冷却管`,horseshoe(x,j%2 ? 1 : -1),180,tube,coolant);
+  });
   // Each fin penetration has a short conducting sleeve around the coolant
   // tube. The two collars sit outside the rib faces.
   const sleeveSection = [[3.0,-5.25],[4.38,-5.25],[4.38,-4.75],[4.06,-4.4],
     [4.06,4.4],[4.38,4.75],[4.38,5.25],[3.0,5.25],[3.0,-5.25]];
   const boreSleeves=new THREE.InstancedMesh(new THREE.LatheGeometry(
-    sleeveSection.map(([r,h])=>new THREE.Vector2(r,h)),24),alloy,56);
+    sleeveSection.map(([r,h])=>new THREE.Vector2(r,h)),24),alloy,stations.length*28);
   boreSleeves.name='穿肋导热衬套';
   const instance=new THREE.Matrix4();
-  for (const [j,x] of [front,rear].entries()) {
+  for (const [j,x] of stations.entries()) {
     for(let i=0;i<28;i++) {
       const a=(i+.5)*tau/28;
       instance.makeRotationX(-a).setPosition(at(x,a));
@@ -87,17 +91,18 @@ export function createMotorCooling() {
   }
   boreSleeves.instanceMatrix.needsUpdate=true;
   group.add(boreSleeves);
-  // Join the two positive-Y ends in series. The gap is large enough to bring
-  // the supply and return off their negative-Y ends and over the rib crowns.
-  pipe('两道环管的跨接弯头',elbowPath([at(front,gap),V(front,.7,radius),
-    V(rear,.7,radius),at(rear,gap)],5.6),52,tube,coolant);
-  for(const [x,end] of [[front,5],[rear,33]]){
+  for (let j=1;j<stations.length;j++) {
+    const sign=j%2 ? 1 : -1, start=stations[j-1], end=stations[j];
+    pipe('冷却环管串联弯头',elbowPath([at(start,sign*gap),V(start,sign*3.5,radius),
+      V(end,sign*3.5,radius),at(end,sign*gap)],5),36,tube,coolant);
+  }
+  for(const [x,port,end] of [[stations[0],valveX,5],[stations[3],returnX,33]]){
     const path = new THREE.CurvePath<THREE.Vector3>();
     path.add(new THREE.CubicBezierCurve3(at(x,-gap),V(x,-3.1,152.1),V(x,-1.5,157),V(x,-1.5,160.5)));
-    path.add(new THREE.LineCurve3(V(x,-1.5,160.5),V(x,-1.5,178.5)));
-    path.add(new THREE.QuadraticBezierCurve3(V(x,-1.5,178.5),V(x,-1.5,coolantZ),V(x,5,coolantZ)));
-    if(end>5) path.add(new THREE.LineCurve3(V(x,5,coolantZ),V(x,end,coolantZ)));
-    pipe(x===front?'通往蝶阀的冷却液管':'换热器回液接管',path,48,tube,coolant);
+    path.add(elbowPath([V(x,-1.5,160.5),V(x,-1.5,172),V(port,-1.5,172),
+      V(port,-1.5,coolantZ),V(port,5,coolantZ)],5));
+    if(end>5) path.add(new THREE.LineCurve3(V(port,5,coolantZ),V(port,end,coolantZ)));
+    pipe(port===valveX?'通往蝶阀的冷却液管':'换热器回液接管',path,64,tube,coolant);
   }
 
   // The disk is transverse to local Y when shut and parallel to the coolant
@@ -131,7 +136,6 @@ export function createMotorCooling() {
     .rotation.x=Math.PI/2;
 
   // The fuel-side couplings are on the opposite header of the plate pack.
-  // Terminate at the fuel subsystem boundary shown in this local assembly.
   const cx=347.5, cy=51, fuelZ=194.5;
   function plate(w:number,h:number,d:number) {
     const a=w/2,b=h/2,c=2.6;
@@ -155,17 +159,89 @@ export function createMotorCooling() {
     mesh(group,'换热器拉杆螺母',new THREE.CylinderGeometry(1.9,2,1.2,6),alloy,x,y,200.8)
       .rotation.x=Math.PI/2;
   }
-  for(const x of [front,rear]) {
+  for(const x of [valveX,returnX]) {
     sleeve('冷却液接头',[[29.8,2.4,3.8],[30.9,2.4,4.45],[33.4,2.4,4.45]],alloy,x,0,coolantZ);
   }
-  for(const [x,port,direction,mat] of [[326,302,-1,fuelIn],[367,389,1,fuelOut]] as const) {
-    sleeve('氢侧密封接头',[[68.6,2.0,4.25],[71.1,2.0,4.25],[72,2,3.2]],alloy,x,0,fuelZ);
-    pipe(direction<0?'液氢入口接管':'氢侧出口接管',elbowPath([
-      V(x,69,fuelZ),V(x,83.5,fuelZ),V(port,83.5,fuelZ)],6.5),32,2.75,mat);
-    const terminal=sleeve(direction<0?'液氢入口外接管口':'氢侧出口外接管口',
-      [[-2.2,2.0,3.2],[-1,2,4.2],[1.8,2,4.2],[2.5,2,3.55]],mat,port,83.5,fuelZ);
-    terminal.rotation.z=-direction*Math.PI/2;
+  const xAxis=V(1,0,0), yAxis=V(0,1,0);
+  const local=(world:THREE.Vector3)=>world.clone().applyAxisAngle(xAxis,-mountingAngle);
+  const radial=(x:number,r:number,a:number)=>local(V(x,r*Math.cos(a),r*Math.sin(a)));
+  const alignedSleeve=(name:string,at:THREE.Vector3,axis:THREE.Vector3,
+    profile:ReadonlyArray<readonly [number,number,number]>,mat:THREE.Material)=>{
+    const fitting=sleeve(name,profile,mat,at.x,at.y,at.z);
+    fitting.quaternion.setFromUnitVectors(yAxis,axis);
+    return fitting;
+  };
+  const union=(center:THREE.Vector3,axis:THREE.Vector3,r:number,name:string)=>{
+    alignedSleeve(name,center,axis,[
+      [-6,r-.12,r+.35],[-5,r-.12,r+1.35],[-3.2,r-.12,r+1.35],
+      [-2.7,r-.12,r+.55],[2.7,r-.12,r+.55],[3.2,r-.12,r+1.35],
+      [5,r-.12,r+1.35],[6,r-.12,r+.35]],alloy);
+  };
+  const distributionPort=fuelSidePort();
+  const sideX=distributionPort.x;
+  const inletX=sideX+29, inletY=55, inletZ=distributionPort.z+41;
+  const aircraftInlet=local(V(inletX,inletY,inletZ));
+  const positiveZ=local(V(0,0,1));
+  alignedSleeve('机体液氢进口对接法兰',aircraftInlet,positiveZ,[
+    [-11,4.35,5],[-8,4.35,6.8],[-5,4.35,7.6],[-4,4.35,12],[-1.2,4.35,12],
+    [-.8,4.35,10.2],[.8,4.35,10.2],[1.2,4.35,12],[4,4.35,12],[5,4.35,7.6],
+    [9,4.35,6.3],[11,4.35,5.3]],flangeMetal);
+  for(let i=0;i<6;i++){
+    const a=i*tau/6;
+    for(const side of [-1,1]){
+      const p=local(V(inletX+9.2*Math.cos(a),inletY+9.2*Math.sin(a),inletZ+side*4.7));
+      mesh(group,'来氢法兰紧固件',new THREE.CylinderGeometry(.98,.98,1.4,6),alloy,p.x,p.y,p.z)
+        .quaternion.setFromUnitVectors(yAxis,positiveZ);
+    }
   }
+  const airframeLead=[aircraftInlet.clone().addScaledVector(positiveZ,10.8),
+    local(V(inletX,inletY,inletZ+24)),local(V(inletX,81,inletZ+40)),local(V(inletX,110,inletZ+40))];
+  pipe('机体液氢供给管',elbowPath(airframeLead,9),48,4.65,fuelIn);
+  union(airframeLead[3].clone().lerp(airframeLead[2],.3),local(V(0,1,0)),4.65,'机体来氢管接箍');
+
+  for(const inlet of [true,false]){
+    const headerX=inlet ? 326 : 367;
+    const {x:glandX,angle}=inlet ? firstInletPorts.inlet : firstInletPorts.outlet;
+    const lane=inlet ? .95 : 1.25;
+    const r=inlet ? 4.35 : 3;
+    const mat=inlet ? fuelIn : fuelOut;
+    const glandAxis=radial(0,1,angle);
+    const {inner,outer}=firstInletGlandWall, middle=(inner+outer)/2, half=(outer-inner)/2;
+    const glandCenter=radial(glandX,middle,angle);
+    alignedSleeve('穿一级导流罩的密封隔套',glandCenter,glandAxis,[
+      [-half-2.7,r+.1,5.4],[-half-2.3,r+.1,6.6],[-half-.2,r+.1,6.6],
+      [-half+.1,r+.1,5.35],[half-.1,r+.1,5.35],[half+.2,r+.1,7.1],
+      [half+1.8,r+.1,7.1],[half+2.6,r+.1,5.75],[half+4,r+.1,5.2]],flangeMetal);
+    sleeve('换热器氢侧密封接头',[[68.6,2.65,4.6],[71.1,2.65,4.6],[73,2.65,3.7]],
+      alloy,headerX,0,fuelZ);
+    const transition=radial(glandX,216,angle);
+    pipe(inlet?'液氢进口弯头':'换热后供氢弯头',elbowPath([
+      V(headerX,69,fuelZ),V(headerX,82,fuelZ),transition,
+      radial(glandX,220,angle)],4.8),48,2.75,mat);
+    alignedSleeve(inlet?'液氢保温层收口':'换热后氢管过渡接头',radial(glandX,222,angle),glandAxis,
+      [[-2,2.55,2.75],[-.2,2.55,r+.3],[2,2.55,r+.3],[2.5,2.55,r]],alloy);
+
+    // Run both pipes on the outside of the shrouds. The gland crossings and
+    // the stage-two supply nipple are axial/radial mates with real apertures.
+    const laneStart=glandX+37;
+    const waypoints=[radial(glandX,224.5,angle),radial(glandX,251,angle),
+      radial(laneStart,251,lane),radial(464,251,lane),radial(702,223,lane),
+      radial(770,220,lane),radial(1020,220,lane),radial(1120,224,lane)];
+    if (inlet){
+      waypoints.push(local(V(inletX-53,101,inletZ-31)),local(V(inletX,76,inletZ-31)),
+        local(V(inletX,inletY,inletZ-24)),aircraftInlet.clone().addScaledVector(positiveZ,-10.8));
+    } else {
+      waypoints.push(local(V(sideX-40,47,distributionPort.z+21)),local(V(sideX,32,distributionPort.z+21)),
+        local(V(sideX,0,distributionPort.z+21)),local(distributionPort));
+    }
+    pipe(inlet?'机体液氢进口至换热器的绝热管':'换热器出口至二级后供氢总管',
+      elbowPath(waypoints,9),260,r,mat);
+    for(const x of [laneStart+15,816,981]){
+      union(radial(x,x<500 ? 251 : 220,lane),xAxis,r,inlet?'液氢绝热接箍':'供氢管活接头');
+    }
+  }
+  alignedSleeve('二级后侧供氢总管连接螺帽',local(distributionPort),positiveZ,
+    [[.1,3.15,4.15],[1.5,3.15,5.1],[5,3.15,5.1],[6.5,3.15,3.7]],alloy);
   const finHalfPitch=Math.PI/28;
   for(const x of [321,374]) {
     const crown=V(x,165*Math.sin(finHalfPitch),165*Math.cos(finHalfPitch));

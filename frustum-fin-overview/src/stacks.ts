@@ -88,7 +88,7 @@ function makeMaterials() {
 type Materials = ReturnType<typeof makeMaterials>;
 type Layer = 'stacks' | 'hood' | 'pipes';
 type Layers = Record<Layer, boolean>;
-type Focus = 'all' | 'pair' | 'first';
+type Focus = 'all' | 'pair' | 'first' | 'supply';
 
 function newGroup(parent: THREE.Object3D, name: string) {
   const g = new THREE.Group();
@@ -235,6 +235,10 @@ const wetAngle = .83 * Math.PI;
 const retAngle = 1.28 * Math.PI;
 const airAng = 1.74 * Math.PI;
 
+export function fuelSidePort() {
+  return polar(sideX, inletHoodRadius(STAGES[1], sideX) + 20, sideAngle);
+}
+
 function addShrouds(s: StackStage, back: THREE.Group, near: THREE.Group, m: Materials) {
   const next = STAGES[s.index];
   const opening = s.index === 2 ? { x: sideX, a: sideAngle, radius: 5.15 } : undefined;
@@ -342,7 +346,7 @@ function addPipework(s: StackStage, parent: THREE.Group, m: Materials) {
   if (s.index === 2) {
     const ro = inletHoodRadius(s, sideX), rc = collectorRadius(s, sideX);
     const y = 23.7 * Math.cos(feedAngle), z = 23.7 * Math.sin(feedAngle);
-    run(parent, '侧进氢接头', [polar(sideX, ro + 20, sideAngle), polar(sideX, z + 15, sideAngle),
+    run(parent, '侧进氢接头', [fuelSidePort(), polar(sideX, z + 15, sideAngle),
       new V(sideX, y, z)], 3.0, m.h2);
     // Both sleeves have a bore. Their annular lips cover the rim of the
     // matching shell openings around the radial feed.
@@ -351,7 +355,7 @@ function addPipework(s: StackStage, parent: THREE.Group, m: Materials) {
       meshPart(parent, lip, m.retainer, '穿罩隔套', polar(sideX, r + 1, sideAngle));
     }
     const nipple = new THREE.TorusGeometry(3.65, .65, 8, 24);
-    meshPart(parent, nipple, m.h2, '供氢接嘴', polar(sideX, ro + 20, sideAngle));
+    meshPart(parent, nipple, m.h2, '供氢接嘴', fuelSidePort());
   }
   if (last) addTailSeparators(parent, s, m);
 }
@@ -382,11 +386,11 @@ export function createStacks() {
   });
   let section = false, focus: Focus = 'all';
   function refresh() {
-    const max = focus === 'all' ? STAGES.length : focus === 'pair' ? 2 : 1;
+    const max = focus === 'all' ? STAGES.length : focus === 'first' ? 1 : 2;
     for (const { s, cells, pipe, casing, nearCells, near } of stations) {
       cells.visible = s.index <= max && layers.stacks;
       pipe.visible = s.index <= max && layers.pipes;
-      casing.visible = (focus === 'all' || s.index < max) && layers.hood;
+      casing.visible = (focus === 'all' || focus === 'supply' || s.index < max) && layers.hood;
       nearCells.visible = near.visible = !section;
     }
     for(const {mesh,s,cutAngle} of batches) {

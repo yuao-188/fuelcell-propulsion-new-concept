@@ -1,120 +1,121 @@
 import * as THREE from 'three';
 import { createPlateMaterials, finSlideSlope, makePlateParts } from './plate';
-import { STAGES, radiusAt } from './stacks';
+import { STAGES, angleForCell, radiusAt } from './stacks';
 
-const panelCount = 8;
-const panelLength = 5.4;
-const bendLength = 1.5;
-const sheetThickness = .38;
-const stepsPerPanel = 20;
+const foilThickness = .42;
+const freeLength = 40;
+const bendLength = 5.4;
+const foilRows = [0, ...Array.from({length:20}, (_,i)=>(i+1)*bendLength/20),
+  freeLength-2.3, freeLength-1.1, freeLength];
 
-// Build both skins and the rolled edges of one continuous pleated strip.
-// The centreline is integrated in material coordinates: every panel keeps
-// its developed length, including while its neighbours are turning.
-function foldedSheet(width: number, material: THREE.MeshStandardMaterial) {
-  const steps = panelCount * stepsPerPanel;
-  const step = panelLength / stepsPerPanel;
+// Each plate carries one broad leaf. Only the rounded shoulder changes its
+// curvature; the entire free face turns with the shoulder as a single blade.
+function createLeaf(width:number) {
   const geometry = new THREE.BufferGeometry();
-  const points = new THREE.Float32BufferAttribute((steps + 1) * 8 * 3, 3);
-  points.setUsage(THREE.DynamicDrawUsage);
-  const colors: number[] = [], indices: number[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const withinPanel = i % stepsPerPanel;
-    const crease = i > 0 && i < steps && Math.min(withinPanel, stepsPerPanel-withinPanel)*step < .46;
-    for (let k=0; k<8; k++) {
-      const tone = crease ? .79 : k<2 ? 1 : .9;
-      colors.push(tone,tone,tone);
+  const surface = new THREE.Float32BufferAttribute(foilRows.length*8*3,3);
+  surface.setUsage(THREE.DynamicDrawUsage);
+  const indices:number[] = [], shades:number[] = [];
+  for(let i=0;i<foilRows.length;i++) {
+    for(let j=0;j<8;j++) {
+      const tone = j<2 ? 1 : j===4||j===5 ? .90 : .69;
+      shades.push(tone,tone,tone);
     }
-    if (i === steps) continue;
-    for (let k=0; k<8; k+=2) {
-      const a=i*8+k;
-      indices.push(a,a+1,a+9, a,a+9,a+8);
+    if(i===foilRows.length-1) continue;
+    for(let j=0;j<8;j+=2) {
+      const a=i*8+j;
+      indices.push(a,a+1,a+9,a,a+9,a+8);
     }
   }
-  const tip=steps*8;
-  indices.push(tip,tip+1,tip+4, tip,tip+4,tip+5);
+  const tip=(foilRows.length-1)*8;
+  indices.push(tip,tip+1,tip+4,tip,tip+4,tip+5);
   geometry.setIndex(indices);
-  geometry.setAttribute('position',points);
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  const mesh=new THREE.Mesh(geometry,material);
-  mesh.name='沿交替折线展开的记忆合金薄片';
-  const rad = THREE.MathUtils.degToRad;
-  function setFold(t: number) {
-    const openness=THREE.MathUtils.clamp(t,0,1);
-    const mean=rad(3 + 84*(1-openness)**1.65);
-    const amplitude=rad(1.8 + 80.2*(1-openness));
-    const heading=(distance:number) => {
-      const panel=Math.min(panelCount-1,Math.floor(distance/panelLength));
-      const sign=panel%2===0?-1:1;
-      const local=distance-panel*panelLength;
-      let swing=sign;
-      if(panel>0 && local<bendLength/2) swing=sign*2*local/bendLength;
-      if(panel<panelCount-1 && panelLength-local<bendLength/2) swing=sign*2*(panelLength-local)/bendLength;
-      const rootBlend=Math.min(1,distance/.8);
-      return (mean+amplitude*swing)*rootBlend;
-    };
-    let y=0, z=sheetThickness/2;
-    for(let i=0;i<=steps;i++) {
-      const s=i*step, a=heading(s);
-      const dy=-Math.sin(a)*sheetThickness/2, dz=Math.cos(a)*sheetThickness/2;
-      const halfWidth=width/2-Math.max(0,1.4-(steps-i)*step);
-      const offset=i*8;
-      points.setXYZ(offset,   -halfWidth,y+dy,z+dz);
-      points.setXYZ(offset+1,  halfWidth,y+dy,z+dz);
-      points.setXYZ(offset+2,  halfWidth,y+dy,z+dz);
-      points.setXYZ(offset+3,  halfWidth,y-dy,z-dz);
-      points.setXYZ(offset+4,  halfWidth,y-dy,z-dz);
-      points.setXYZ(offset+5, -halfWidth,y-dy,z-dz);
-      points.setXYZ(offset+6, -halfWidth,y-dy,z-dz);
-      points.setXYZ(offset+7, -halfWidth,y+dy,z+dz);
-      const stepAngle=heading(s+step/2);
-      y+=step*Math.cos(stepAngle);
-      z+=step*Math.sin(stepAngle);
+  geometry.setAttribute('position',surface);
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+
+  function setFold(value:number) {
+    // Local Y is radial and −Z is the circumferential folding direction.
+    // In the warm state the small outward pitch leaves room for the next
+    // leaf beneath this one after they overlap around the circular rim.
+    const heading=THREE.MathUtils.degToRad(THREE.MathUtils.lerp(-85,0,THREE.MathUtils.clamp(value,0,1)));
+    const curvature=heading/bendLength;
+    for(let i=0;i<foilRows.length;i++) {
+      const s=foilRows[i], shoulder=Math.min(bendLength,s), angle=curvature*shoulder;
+      const sin=Math.sin(angle), cos=Math.cos(angle);
+      const bendY=Math.abs(curvature)<1e-7 ? shoulder : sin/curvature;
+      const bendZ=Math.abs(curvature)<1e-7 ? 0 : 2*Math.sin(angle/2)**2/curvature;
+      const y=bendY+(s-shoulder)*cos, z=foilThickness/2+bendZ+(s-shoulder)*sin;
+      const dy=-sin*foilThickness/2, dz=cos*foilThickness/2;
+      const w=width/2-Math.max(0,s-(freeLength-2.3));
+      const a=i*8;
+      surface.setXYZ(a,   -w,y+dy,z+dz);
+      surface.setXYZ(a+1,  w,y+dy,z+dz);
+      surface.setXYZ(a+2,  w,y+dy,z+dz);
+      surface.setXYZ(a+3,  w,y-dy,z-dz);
+      surface.setXYZ(a+4,  w,y-dy,z-dz);
+      surface.setXYZ(a+5, -w,y-dy,z-dz);
+      surface.setXYZ(a+6, -w,y-dy,z-dz);
+      surface.setXYZ(a+7, -w,y+dy,z+dz);
     }
-    points.needsUpdate=true;
+    surface.needsUpdate=true;
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
   setFold(0);
-  return {mesh,setFold};
+  return {geometry,setFold};
 }
 
-export function createAlloyCell() {
+function createModel(wholeStack:boolean) {
   const stage=STAGES[0], group=new THREE.Group(), plateMaterials=createPlateMaterials();
-  group.name='单片与固定根部的记忆合金翅片';
-  for(const part of makePlateParts(stage,'cut',false)) {
-    const mesh=new THREE.Mesh(part.geometry,plateMaterials[part.material]);
-    mesh.name=part.label;
-    group.add(mesh);
-  }
-  for(const key of ['fin','guide','retainer'] as const) plateMaterials[key].dispose();
-
-  const base=new THREE.Group();
-  const centerX=(stage.finRear+stage.finFront)/2;
-  const radius=radiusAt(stage,centerX);
+  group.name=wholeStack?'一级整堆与周向搭叠翅片':'单片与周向翻转的记忆合金翅片';
   const centerR=(stage.outerFront+stage.innerFront+stage.outerRear+stage.innerRear)/4;
-  const taper=(stage.outerRear-stage.outerFront)/stage.length;
-  const slope=finSlideSlope(stage);
-  // Local Y is radial, local Z points away from the back of the bipolar plate.
-  // This single fixed frame attaches the entire width of the root to the taper.
-  base.matrix.set(1,0,0,centerX-(stage.front+stage.rear)/2,
-    taper,1,0,radius-centerR, taper*slope,slope,1,radius*slope, 0,0,0,1);
-  base.matrixAutoUpdate=false;
-  group.add(base);
-  const width=stage.finRear-stage.finFront;
-  const surface=new THREE.MeshStandardMaterial({color:'#9bb4c2',metalness:.62,roughness:.34});
-  surface.userData.keepColor=true;
-  const outline=new THREE.Shape(), w=width/2;
-  outline.moveTo(-w,0);outline.lineTo(-w,-22);outline.lineTo(-w+2,-24);
-  outline.lineTo(w-2,-24);outline.lineTo(w,-22);outline.lineTo(w,0);outline.closePath();
-  const root=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{
-    depth:sheetThickness,bevelEnabled:false
-  }),surface);
-  root.name='贴合极板外侧的固定根部';
-  base.add(root);
-  const face=surface.clone();
-  face.vertexColors=true;
-  const sheet=foldedSheet(width,face);
-  base.add(sheet.mesh);
-  return {group,setFold:sheet.setFold};
+  const cellFrame=new THREE.Matrix4().makeTranslation(0,centerR,0);
+  const add=(name:string,geometry:THREE.BufferGeometry,material:THREE.Material,
+    local=new THREE.Matrix4())=>{
+    if(wholeStack) {
+      const mesh=new THREE.InstancedMesh(geometry,material,stage.count);
+      mesh.name=name;
+      for(let index=0;index<stage.count;index++) {
+        const frame=new THREE.Matrix4().makeRotationX(angleForCell(stage,index));
+        mesh.setMatrixAt(index,frame.multiply(cellFrame).multiply(local));
+      }
+      mesh.frustumCulled=false;
+      group.add(mesh);
+    } else {
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.name=name;
+      mesh.matrix.copy(local);
+      mesh.matrixAutoUpdate=false;
+      group.add(mesh);
+    }
+  };
+  const parts=makePlateParts(stage,wholeStack?'exterior':'cut',false);
+  const used=new Set(parts.map(p=>p.material));
+  for(const part of parts) add(part.label,part.geometry,plateMaterials[part.material]);
+  for(const [key,material] of Object.entries(plateMaterials)) {
+    if(!used.has(key as keyof typeof plateMaterials)) material.dispose();
+  }
+
+  const width=stage.finRear-stage.finFront, w=width/2;
+  const x=(stage.finRear+stage.finFront)/2, r=radiusAt(stage,x);
+  const taper=(stage.outerRear-stage.outerFront)/stage.length, slope=finSlideSlope(stage);
+  // The root is flush with the outside face of the same tapered bipolar
+  // plate across the full blade width. Sheet and root share this exact frame.
+  const frame=new THREE.Matrix4().set(1,0,0,x-(stage.front+stage.rear)/2,
+    taper,1,0,r-centerR, taper*slope,slope,1,r*slope, 0,0,0,1);
+  const anchor=new THREE.MeshStandardMaterial({color:'#778d99',metalness:.65,roughness:.36});
+  anchor.userData.keepColor=true;
+  const outline=new THREE.Shape();
+  outline.moveTo(-w,0);outline.lineTo(-w,-20);outline.lineTo(-w+2,-22);
+  outline.lineTo(w-2,-22);outline.lineTo(w,-20);outline.lineTo(w,0);outline.closePath();
+  add('贴合极板外侧的固定片根',new THREE.ExtrudeGeometry(outline,{
+    depth:foilThickness,bevelEnabled:false
+  }),anchor,frame);
+  const face=new THREE.MeshStandardMaterial({color:'#a8bbc4',metalness:.68,roughness:.36,vertexColors:true});
+  face.userData.keepColor=true;
+  const leaf=createLeaf(width);
+  add('周向折伏的整片记忆合金翅片',leaf.geometry,face,frame);
+  return {group,setFold:leaf.setFold};
 }
+
+export function createAlloyCell() {return createModel(false);}
+export function createAlloyStack() {return createModel(true);}

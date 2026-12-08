@@ -13,7 +13,8 @@ const views = [
   { id: 'alloy', title: '记忆合金翅片', icon: FoldVertical }
 ] as const;
 const captions: Record<Mode, string> = {
-  all: '五级凸台电堆', preheat: '电机换热与一级进气罩', cell: '单电池与活动翅片', pair: '一级与二级电堆剖面', alloy:'极板外侧的折叠式记忆合金翅片'
+  all: '五级凸台电堆', preheat: '电机换热与一级进气罩', cell: '单电池与活动翅片', pair: '一级与二级电堆剖面',
+  alloy:'单片翅片沿周向翻转', 'alloy-stack':'一级整堆 · 周向层叠翅片'
 };
 const layerNames: [keyof Layers, string][] = [
   ['nacelle', '前端短机匣'], ['compressorCase','压气机锥壳与固定翅片'],
@@ -23,8 +24,12 @@ const layerNames: [keyof Layers, string][] = [
 const initialLayers: Layers = {nacelle:true, compressorCase:true, stacks:true, hood:true, pipes:true, firstHood:true, cooling:true};
 function fromHash(): Mode {
   const value = location.hash.slice(1);
+  if(value==='alloy-stack') return value;
+  if(value==='fuel-route') return 'preheat';
   return views.find(v=>v.id===value)?.id ?? 'all';
 }
+function entryPose(): Pose {return location.hash==='#fuel-route'?'routing':'perspective';}
+function isAlloyView(mode:string) {return mode==='alloy'||mode==='alloy-stack';}
 
 function App() {
   const [mode,setMode] = useState<Mode>(fromHash);
@@ -32,13 +37,13 @@ function App() {
   const [fold,setFold] = useState(0);
   const [coolingMode,setCoolingMode] = useState<CoolingMode>('ground');
   const travelFrame = useRef<number | null>(null);
-  const [sections,setSections] = useState({all:false,cell:false,pair:true,preheat:true,alloy:false});
+  const [sections,setSections] = useState({all:false,cell:false,pair:true,preheat:true,alloy:false,'alloy-stack':false});
   const section=sections[mode];
   const [layers,setLayers] = useState<Layers>(initialLayers);
-  const [pose,setPose] = useState<Pose>('perspective');
+  const [pose,setPose] = useState<Pose>(entryPose);
   const [reset,setReset] = useState(0);
   const hasMotor = mode==='preheat'||mode==='all';
-  const isAlloy = mode==='alloy';
+  const isAlloy = isAlloyView(mode);
   const value = isAlloy ? fold : travel;
   const setValue = isAlloy ? setFold : setTravel;
   function stopTravel() {
@@ -67,13 +72,34 @@ function App() {
     travelFrame.current = requestAnimationFrame(advance);
   }
   useEffect(()=>{
-    const update = () => { stopTravel(); setMode(fromHash()); setPose('perspective'); setReset(n=>n+1); };
+    const update = (event:HashChangeEvent) => {
+      const next=fromHash(), pose=entryPose();
+      if(!isAlloyView(next)||!isAlloyView(new URL(event.oldURL).hash.slice(1))) stopTravel();
+      if(pose==='routing'){
+        setSections(old=>({...old,preheat:true}));
+        setLayers(old=>({...old,cooling:true,pipes:true}));
+      }
+      setMode(next);setPose(pose);setReset(n=>n+1);
+    };
     window.addEventListener('hashchange',update);
     return ()=>{stopTravel(); window.removeEventListener('hashchange',update);};
   },[]);
   function selectView(next:Mode) {
     if(location.hash==='#'+next){ setPose('perspective');setReset(n=>n+1); }
     else location.hash=next;
+  }
+  function choosePose(next:Pose) {
+    if(mode==='preheat'){
+      const hash=next==='routing'?'#fuel-route':'#preheat';
+      if(location.hash!==hash) window.history.replaceState(window.history.state,'',hash);
+    }
+    setPose(next);
+    setReset(n=>n+1);
+  }
+  function inspectCooling(next:'cooler'|'routing') {
+    setSections(old=>({...old,[mode]:true}));
+    setLayers(old=>({...old,cooling:true,...(next==='routing'?{pipes:true}:{})}));
+    choosePose(next);
   }
   const percent = Math.round(value*100);
   const extension = Number((travel * STAGES[0].finTravel).toFixed(1));
@@ -83,20 +109,31 @@ function App() {
       <span className="variant"><i/>五级活动翅片</span>
     </header>
     <nav className="view-tabs" aria-label="模型视图">
-      {views.map(({id,title,icon:Icon})=><button key={id} aria-pressed={mode===id} onClick={()=>selectView(id)}><Icon size={16}/>{title}</button>)}
+      {views.map(({id,title,icon:Icon})=><button key={id} aria-pressed={mode===id||(isAlloy&&id==='alloy')} onClick={()=>selectView(id==='alloy'?'alloy-stack':id)}><Icon size={16}/>{title}</button>)}
     </nav>
     <main>
       <section className="stage" aria-label={captions[mode]}>
-        <div className="stage-title"><span className="signal"/><strong>{captions[mode]}</strong></div>
+        <div className="stage-title"><span className="signal"/><strong>{hasMotor&&pose==='routing'?'换热器与二级堆侧供氢接口':captions[mode]}</strong></div>
         <Viewer mode={mode} travel={travel} fold={fold} section={section} layers={layers} pose={pose} reset={reset} coolingMode={coolingMode}/>
-        <div className="view-tools"><div className="cam-tools" aria-label="视角">{([['perspective','轴测'],['side','侧视'],['end','端视']] as const).map(([id,label])=><button key={id} aria-pressed={pose===id} onClick={()=>{setPose(id);setReset(n=>n+1);}}>{label}</button>)}{hasMotor&&<button aria-pressed={pose==='cooler'} onClick={()=>{setPose('cooler');setSections(old=>({...old,[mode]:true}));setLayers(old=>({...old,cooling:true}));setReset(n=>n+1);}}>换热器近景</button>}<span/><button aria-label="复位视角" title="复位视角" onClick={()=>{setPose('perspective');setReset(n=>n+1);}}><RotateCcw size={14}/></button></div>
+        <div className="view-tools"><div className="cam-tools" aria-label="视角">{([['perspective','轴测'],['side','侧视'],['end','端视']] as const).map(([id,label])=><button key={id} aria-pressed={pose===id} onClick={()=>choosePose(id)}>{label}</button>)}{hasMotor&&<>
+          <button aria-pressed={pose==='cooler'} onClick={()=>inspectCooling('cooler')}>换热器近景</button>
+          <button aria-pressed={pose==='routing'} onClick={()=>inspectCooling('routing')}>供氢管路</button>
+        </>}<span/><button aria-label="复位视角" title="复位视角" onClick={()=>choosePose('perspective')}><RotateCcw size={14}/></button></div>
         <span className="orbit-hint"><Move3D size={14}/>拖动旋转 · 滚轮缩放</span></div>
       </section>
       <aside>
         <div className="panel-title"><SlidersHorizontal size={17}/><h2>观察设置</h2></div>
+        {isAlloy&&<section className="control-block"><h3>观察对象</h3>
+          <div className="seg"><button aria-pressed={mode==='alloy'} onClick={()=>selectView('alloy')}>单片翅片</button><button aria-pressed={mode==='alloy-stack'} onClick={()=>selectView('alloy-stack')}>整圈电堆</button></div>
+        </section>}
         {hasMotor&&<section className="control-block"><h3>电机换热工况</h3>
           <div className="seg">{(['ground','altitude'] as const).map(env=><button key={env} aria-pressed={coolingMode===env} onClick={()=>setCoolingMode(env)}>{env==='ground'?'地面':'高空'}</button>)}</div>
           <p className="mode-note">{coolingMode==='ground'?'蝶阀开启，冷却液在换热器内向液氢放热。':'蝶阀关闭，电机主要通过肋片向一级电堆的进气放热。'}</p>
+          {(pose==='routing'||pose==='cooler')&&<ul className="pipe-key" aria-label="管路颜色">
+            <li><i style={{background:coolingMode==='ground'?'#2da9b3':'#748a90'}}/>电机冷却液</li>
+            <li><i style={{background:'#216e62'}}/>机侧液氢入口 → 换热器</li>
+            <li><i style={{background:'#38ad6e'}}/>换热器出口 → 电堆供氢接口</li>
+          </ul>}
         </section>}
         <section className="control-block">
           <div className="section-title"><h3>{isAlloy?'展开程度':'活动翅片行程'}</h3><output htmlFor="travel">{isAlloy?percent:extension}<small>{isAlloy?' %':' mm'}</small></output></div>

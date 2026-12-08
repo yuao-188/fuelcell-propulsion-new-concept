@@ -19,16 +19,15 @@ const input = new Mesh({
 input.merge();
 const housing = new Manifold(input);
 
-// Follow the two circumferential pipes through the existing fins. The
-// inside edge of either bore is radially above the unbroken motor barrel.
+// The four series passes lie above the unbroken motor barrel.
 const bore = CrossSection.circle(4.2, 28);
 const profile = bore.translate([152, 0]);
 const torus = profile.revolve(224);
 const aroundMotor = torus.rotate([0, 90, 0]);
-const cuts = [330, 367].map(x => aroundMotor.translate([x, 0, 0]));
+const cuts = [312, 335, 358, 381].map(x => aroundMotor.translate([x, 0, 0]));
 const drilled = Manifold.difference([housing, ...cuts]);
-if (drilled.status() !== 'NoError' || drilled.genus() !== housing.genus() + 2 * 28) {
-  throw new Error('Expected two continuous openings through each of the 28 motor fins');
+if (drilled.status() !== 'NoError' || drilled.genus() !== housing.genus() + cuts.length * 28) {
+  throw new Error('Expected four continuous openings through each of the 28 motor fins');
 }
 
 const shaded = drilled.calculateNormals(0, 35);

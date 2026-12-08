@@ -123,7 +123,7 @@ function finGeometry() {
 }
 
 export async function createFront() {
-  const sourceURL = new URL('./assets/front.glb?v=rib-coolant-passages', document.baseURI);
+  const sourceURL = new URL('./assets/front.glb?v=four-ring-coolant', document.baseURI);
   const gltf = await new GLTFLoader().loadAsync(sourceURL.href);
   const group = new THREE.Group();
   group.name = '风扇、电机与双级压气机';

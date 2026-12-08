@@ -13,6 +13,9 @@ aside{background:#fff;border:1px solid #dae3e3;border-radius:14px;padding:19px 1
 @media(max-width:700px){.app{padding:0 10px 16px}.view-tabs{gap:0;justify-content:space-between;margin-bottom:9px}.view-tabs button{gap:4px;font-size:12px;padding-bottom:11px}.view-tabs svg{width:14px}.brand{width:32px;height:32px}.identity{gap:7px}.variant{font-size:10px;gap:4px}.topbar{height:57px}.stage-title{left:12px;top:13px}.stage-title strong{font-size:12px}main{grid-template-columns:1fr}.stage{height:57dvh;min-height:325px;max-height:600px}.view-tools{left:10px;right:10px;bottom:9px}aside{max-height:none;padding:14px 16px 0}.panel-title{padding-bottom:12px}.control-block{padding:12px 0}.cam-tools button{min-height:25px;padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 .mode-note{margin-top:9px;font-size:12px;line-height:1.65;color:#486268}
+.pipe-key{display:grid;gap:5px;padding:0;margin:11px 0 0;list-style:none;font-size:12px;color:#456267}
+.pipe-key li{display:flex;align-items:center;gap:7px}.pipe-key i{display:inline-block;width:17px;height:4px;border-radius:2px}
 .stage-title{padding:4px 7px;background:#eaf0f1e0;border-radius:4px}
 .view-tabs button{flex-shrink:0}
 @media(max-width:700px){.view-tabs{gap:14px}.view-tabs button{padding-inline:2px}}
+@media(max-width:420px){.cam-tools{flex-wrap:wrap}.cam-tools button{padding-inline:6px}}

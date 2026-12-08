@@ -5,24 +5,30 @@ import { createStudio } from './finishes';
 import { createStacks } from './stacks';
 import { createFront } from './front';
 import { createCell } from './demos';
-import { createAlloyCell } from './alloyFin';
+import { createAlloyCell, createAlloyStack } from './alloyFin';
 
-export type Mode = 'all'|'cell'|'pair'|'preheat'|'alloy';
+export type Mode = 'all'|'cell'|'pair'|'preheat'|'alloy'|'alloy-stack';
 export type CoolingMode = 'ground'|'altitude';
-export type Pose = 'perspective'|'side'|'end'|'cooler';
+export type Pose = 'perspective'|'side'|'end'|'cooler'|'routing';
 export type Layers = {nacelle:boolean; compressorCase:boolean; stacks:boolean; hood:boolean; pipes:boolean; firstHood:boolean; cooling:boolean};
 type Props = {mode:Mode; pose:Pose; section:boolean; travel:number; layers:Layers; reset:number; fold:number; coolingMode:CoolingMode};
 const cameraPresets:Record<Mode,{target:number[];width:number;height:number;angle:number[]}> = {
   all:{target:[1020,0,0],width:2530,height:1250,angle:[-.42,.31,1]},
   preheat:{target:[578,18,0],width:920,height:565,angle:[.55,.78,.86]},
   pair:{target:[954,0,0],width:740,height:560,angle:[.27,.31,1]},
-  alloy:{target:[33,38,3],width:234,height:155,angle:[.67,.52,1]},
+  alloy:{target:[5,12,-5],width:315,height:210,angle:[-.98,.63,.82]},
+  'alloy-stack':{target:[0,0,0],width:465,height:430,angle:[-1.3,.43,.80]},
   cell:{target:[0,8,0],width:350,height:245,angle:[.32,.36,1]}
 };
 
 const coolerCloseup={target:[345,57,172],width:238,height:186,angle:[.35,.50,1]};
+const fuelRoute={target:[785,70,135],width:1190,height:470,angle:[.15,.35,1]};
 function cameraFor(p:Props) {
-  return p.pose==='cooler' && (p.mode==='preheat'||p.mode==='all') ? coolerCloseup : cameraPresets[p.mode];
+  if (p.mode==='preheat'||p.mode==='all') {
+    if (p.pose==='cooler') return coolerCloseup;
+    if (p.pose==='routing') return fuelRoute;
+  }
+  return cameraPresets[p.mode];
 }
 
 function disposeTree(root:THREE.Object3D) {
@@ -68,6 +74,7 @@ export default function Viewer(props:Props) {
     controls.enableDamping=!economy; controls.dampingFactor=.12;controls.minZoom=.33;controls.maxZoom=12;
     controls.zoomToCursor=true;
     const stacks=createStacks(), detail=createCell(), alloy=createAlloyCell();
+    let alloyStack:ReturnType<typeof createAlloyStack>|undefined;
     studio.finishGroup(stacks.group);studio.finishGroup(detail.group);studio.finishGroup(alloy.group);
     scene.add(stacks.group,detail.group,alloy.group);
     const grid=new THREE.GridHelper(5000,50,0xa6baba,0xc5d2d2);
@@ -93,7 +100,7 @@ export default function Viewer(props:Props) {
     }
     function setCamera(p:Props){
       const data=cameraFor(p);
-      const dir=new THREE.Vector3().fromArray(p.pose==='perspective'||p.pose==='cooler'?data.angle:p.pose==='side'?[0,0,1]:[-1,0,0]);
+      const dir=new THREE.Vector3().fromArray(p.pose==='side'?[0,0,1]:p.pose==='end'?[-1,0,0]:data.angle);
       controls.reset();
       const target=new THREE.Vector3().fromArray(data.target);
       controls.target.copy(target);
@@ -104,25 +111,33 @@ export default function Viewer(props:Props) {
       frame=requestAnimationFrame(render);
       if(document.hidden)return;
       const p=latest.current,modeChanged=last?.mode!==p.mode;
+      const isAlloyStack=p.mode==='alloy-stack';
       const changed=last!==p;
+      if(isAlloyStack&&!alloyStack){
+        alloyStack=createAlloyStack();
+        studio.finishGroup(alloyStack.group);
+        scene.add(alloyStack.group);
+      }
       if(modeChanged||last?.pose!==p.pose){
         const preset=cameraFor(p);
         studio.frameLighting(preset.target,preset.width,p.mode==='all');
       }
       if(modeChanged||last?.pose!==p.pose||last?.reset!==p.reset) setCamera(p);
-      if(modeChanged||last?.section!==p.section||last?.layers!==p.layers){
-        stacks.group.visible=p.mode!=='cell'&&p.mode!=='alloy';
-        stacks.setFocus(p.mode==='pair'?'pair':p.mode==='preheat'?'first':'all');
+      if(modeChanged||last?.section!==p.section||last?.layers!==p.layers||last?.pose!==p.pose){
+        stacks.group.visible=p.mode!=='cell'&&p.mode!=='alloy'&&!isAlloyStack;
+        stacks.setFocus(p.pose==='routing'?'supply':p.mode==='pair'?'pair':p.mode==='preheat'?'first':'all');
         stacks.setSection(p.section);
         stacks.setLayers(p.mode==='pair'?{stacks:true,hood:true,pipes:true}:p.layers);
         detail.group.visible=p.mode==='cell';
         alloy.group.visible=p.mode==='alloy';
+        if(alloyStack) alloyStack.group.visible=isAlloyStack;
         if(front){front.group.visible=p.mode==='all'||p.mode==='preheat';front.setSection(p.section);front.setLayers(p.layers);}
         grid.visible=p.mode==='all';
         grid.position.set(980,-521,0);
       }
       if(modeChanged||last?.coolingMode!==p.coolingMode) front?.setCoolingMode(p.coolingMode);
       if(p.mode==='alloy' && (modeChanged||last?.fold!==p.fold)) alloy.setFold(p.fold);
+      if(isAlloyStack && (modeChanged||last?.fold!==p.fold)) alloyStack?.setFold(p.fold);
       if(modeChanged||last?.travel!==p.travel){
         if(stacks.group.visible) stacks.setTravel(p.travel);
         if(p.mode==='cell') detail.setTravel(p.travel);
