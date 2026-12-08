@@ -110,7 +110,7 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
       for (const material of materials) {
         if (!(material instanceof THREE.MeshStandardMaterial) || applied.has(material)) continue;
         applied.add(material);
-        if (material.transparent) continue;
+        if (material.transparent || material.userData.keepColor) continue;
         const data = surface(node, material);
         if (!data) {
           material.metalness = .06;

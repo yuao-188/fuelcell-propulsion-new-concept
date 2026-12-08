@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createFirstInlet } from './firstInlet';
+import { createMotorCooling } from './motorCooling';
 
 type Profile = { x:number; outer:number; inner:number }[];
-type FrontLayers = { nacelle:boolean; compressorCase:boolean };
+type FrontLayers = { nacelle:boolean; compressorCase:boolean; firstHood:boolean; cooling:boolean };
 const TAU = 2 * Math.PI;
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 const finCount = 28;
@@ -121,7 +123,7 @@ function finGeometry() {
 }
 
 export async function createFront() {
-  const sourceURL = new URL('./assets/front.glb?v=axial-motor-fins', document.baseURI);
+  const sourceURL = new URL('./assets/front.glb?v=rib-coolant-passages', document.baseURI);
   const gltf = await new GLTFLoader().loadAsync(sourceURL.href);
   const group = new THREE.Group();
   group.name = '风扇、电机与双级压气机';
@@ -193,6 +195,8 @@ export async function createFront() {
     }
   }
   group.add(full, section);
+  const inlet = createFirstInlet(), cooling = createMotorCooling();
+  group.add(inlet.group, cooling.group);
 
   const fins = new THREE.InstancedMesh(finGeometry(), finMetal, finCount);
   fins.name = '锥壳轴向固定翅片';
@@ -207,16 +211,20 @@ export async function createFront() {
   function setSection(half:boolean) {
     full.visible = !half;
     section.visible = half;
+    inlet.setSection(half);
+    cooling.setSection(half);
     for (const material of cutMaterials) {
       material.clippingPlanes = half ? [sectionPlane] : null;
       material.needsUpdate = true;
     }
   }
-  function setLayers({nacelle, compressorCase}:FrontLayers) {
+  function setLayers({nacelle, compressorCase, firstHood, cooling:showCooling}:FrontLayers) {
+    inlet.group.visible = firstHood;
+    cooling.group.visible = showCooling;
     for (const part of nacelleParts) part.visible = nacelle;
     for (const part of compressorNodes) part.visible = compressorCase;
   }
 
   setSection(false);
-  return {group, setSection, setLayers};
+  return {group, setSection, setLayers, setCoolingMode:cooling.setMode};
 }

@@ -4,18 +4,26 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createStudio } from './finishes';
 import { createStacks } from './stacks';
 import { createFront } from './front';
-import { createCell, createFlow, createPreheatFlow } from './demos';
+import { createCell } from './demos';
+import { createAlloyCell } from './alloyFin';
 
-export type Mode = 'all'|'cell'|'pair'|'preheat';
-export type Pose = 'perspective'|'side'|'end';
-export type Layers = {nacelle:boolean; compressorCase:boolean; stacks:boolean; hood:boolean; pipes:boolean};
-type Props = {mode:Mode; pose:Pose; section:boolean; travel:number; layers:Layers; reset:number; playing:boolean};
+export type Mode = 'all'|'cell'|'pair'|'preheat'|'alloy';
+export type CoolingMode = 'ground'|'altitude';
+export type Pose = 'perspective'|'side'|'end'|'cooler';
+export type Layers = {nacelle:boolean; compressorCase:boolean; stacks:boolean; hood:boolean; pipes:boolean; firstHood:boolean; cooling:boolean};
+type Props = {mode:Mode; pose:Pose; section:boolean; travel:number; layers:Layers; reset:number; fold:number; coolingMode:CoolingMode};
 const cameraPresets:Record<Mode,{target:number[];width:number;height:number;angle:number[]}> = {
   all:{target:[1020,0,0],width:2530,height:1250,angle:[-.42,.31,1]},
   preheat:{target:[578,18,0],width:920,height:565,angle:[.55,.78,.86]},
   pair:{target:[954,0,0],width:740,height:560,angle:[.27,.31,1]},
+  alloy:{target:[33,38,3],width:234,height:155,angle:[.67,.52,1]},
   cell:{target:[0,8,0],width:350,height:245,angle:[.32,.36,1]}
 };
+
+const coolerCloseup={target:[345,57,172],width:238,height:186,angle:[.35,.50,1]};
+function cameraFor(p:Props) {
+  return p.pose==='cooler' && (p.mode==='preheat'||p.mode==='all') ? coolerCloseup : cameraPresets[p.mode];
+}
 
 function disposeTree(root:THREE.Object3D) {
   const geometries=new Set<THREE.BufferGeometry>(), materials=new Set<THREE.Material>();
@@ -43,7 +51,7 @@ export default function Viewer(props:Props) {
     const gl=renderer.getContext();
     const info=gl.getExtension('WEBGL_debug_renderer_info');
     const driver=String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));
-    let economy=/swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|software renderer|microsoft basic render|\bwarp\b/i.test(driver);
+    const economy=/swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|software renderer|microsoft basic render|\bwarp\b/i.test(driver);
     const pixelRatio=()=>economy?Math.min(1,680/Math.max(1,element.clientWidth)):Math.min(window.devicePixelRatio||1,2);
     renderer.setPixelRatio(pixelRatio());
     renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -59,9 +67,9 @@ export default function Viewer(props:Props) {
     const controls=new OrbitControls(camera,renderer.domElement);
     controls.enableDamping=!economy; controls.dampingFactor=.12;controls.minZoom=.33;controls.maxZoom=12;
     controls.zoomToCursor=true;
-    const stacks=createStacks(), detail=createCell(), pairFlow=createFlow(), preheatFlow=createPreheatFlow();
-    studio.finishGroup(stacks.group);studio.finishGroup(detail.group);
-    scene.add(stacks.group,detail.group,pairFlow.group,preheatFlow.group);
+    const stacks=createStacks(), detail=createCell(), alloy=createAlloyCell();
+    studio.finishGroup(stacks.group);studio.finishGroup(detail.group);studio.finishGroup(alloy.group);
+    scene.add(stacks.group,detail.group,alloy.group);
     const grid=new THREE.GridHelper(5000,50,0xa6baba,0xc5d2d2);
     grid.material.transparent=true;grid.material.opacity=.27;grid.material.depthWrite=false;
     scene.add(grid);
@@ -78,71 +86,53 @@ export default function Viewer(props:Props) {
       width=element.clientWidth;height=element.clientHeight;
       if(width<1||height<1)return;
       renderer.setPixelRatio(pixelRatio());renderer.setSize(width,height,false);
-      const p=cameraPresets[latest.current.mode],aspect=width/height;
+      const p=cameraFor(latest.current),aspect=width/height;
       const span=Math.max(p.height,p.width/aspect);
       camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;
       camera.updateProjectionMatrix();refresh=true;
     }
     function setCamera(p:Props){
-      const data=cameraPresets[p.mode];
-      const dir=new THREE.Vector3().fromArray(p.pose==='perspective'?data.angle:p.pose==='side'?[0,0,1]:[-1,0,0]);
+      const data=cameraFor(p);
+      const dir=new THREE.Vector3().fromArray(p.pose==='perspective'||p.pose==='cooler'?data.angle:p.pose==='side'?[0,0,1]:[-1,0,0]);
       controls.reset();
       const target=new THREE.Vector3().fromArray(data.target);
       controls.target.copy(target);
       camera.position.copy(target).addScaledVector(dir.normalize(),data.width*2.3);
       camera.up.set(0,1,0);camera.zoom=1;resize();camera.lookAt(target);controls.update();
     }
-    let elapsed=0,prev=performance.now(),lastAnimated=0,slowFrames=0;
-    function reduceRenderCost(p:Props){
-      economy=true;
-      studio.useEconomy();
-      const preset=cameraPresets[p.mode];
-      studio.frameLighting(preset.target,preset.width,p.mode==='all');
-      controls.enableDamping=false;
-      resize();refresh=true;
-    }
-    function render(now:number) {
+    function render() {
       frame=requestAnimationFrame(render);
-      const frameTime=now-prev;prev=now;
       if(document.hidden)return;
       const p=latest.current,modeChanged=last?.mode!==p.mode;
       const changed=last!==p;
       if(modeChanged||last?.pose!==p.pose){
-        const preset=cameraPresets[p.mode];
+        const preset=cameraFor(p);
         studio.frameLighting(preset.target,preset.width,p.mode==='all');
       }
       if(modeChanged||last?.pose!==p.pose||last?.reset!==p.reset) setCamera(p);
       if(modeChanged||last?.section!==p.section||last?.layers!==p.layers){
-        stacks.group.visible=p.mode!=='cell';
+        stacks.group.visible=p.mode!=='cell'&&p.mode!=='alloy';
         stacks.setFocus(p.mode==='pair'?'pair':p.mode==='preheat'?'first':'all');
         stacks.setSection(p.section);
         stacks.setLayers(p.mode==='pair'?{stacks:true,hood:true,pipes:true}:p.layers);
         detail.group.visible=p.mode==='cell';
-        pairFlow.group.visible=p.mode==='pair';preheatFlow.group.visible=p.mode==='preheat';
+        alloy.group.visible=p.mode==='alloy';
         if(front){front.group.visible=p.mode==='all'||p.mode==='preheat';front.setSection(p.section);front.setLayers(p.layers);}
         grid.visible=p.mode==='all';
         grid.position.set(980,-521,0);
       }
+      if(modeChanged||last?.coolingMode!==p.coolingMode) front?.setCoolingMode(p.coolingMode);
+      if(p.mode==='alloy' && (modeChanged||last?.fold!==p.fold)) alloy.setFold(p.fold);
       if(modeChanged||last?.travel!==p.travel){
-        if(p.mode!=='cell') stacks.setTravel(p.travel);
+        if(stacks.group.visible) stacks.setTravel(p.travel);
         if(p.mode==='cell') detail.setTravel(p.travel);
       }
-      if(modeChanged||last?.section!==p.section||last?.layers!==p.layers||last?.travel!==p.travel) renderer.shadowMap.needsUpdate=true;
-      const animated=(p.mode==='pair'||p.mode==='preheat')&&p.playing;
-      const animFrame=animated&&(!economy||now-lastAnimated>=180);
-      if(animated&&!changed)elapsed+=Math.min(frameTime,450)/1000;
-      if(animFrame)lastAnimated=now;
-      if(changed||animFrame){if(p.mode==='pair')pairFlow.update(elapsed,p.travel);else if(p.mode==='preheat')preheatFlow.update(elapsed,p.travel);}
+      if(modeChanged||last?.section!==p.section||last?.layers!==p.layers||last?.travel!==p.travel||last?.fold!==p.fold||last?.coolingMode!==p.coolingMode) renderer.shadowMap.needsUpdate=true;
       const moved=controls.update();
-      if(changed||animFrame||moved||refresh){
-        const start=performance.now();
+      if(changed||moved||refresh){
         renderer.render(scene,camera);
         refresh=false;
-        if(!economy&&animated&&!changed){
-          const tooSlow=performance.now()-start>75 || frameTime>100;
-          slowFrames=tooSlow?slowFrames+1:Math.max(0,slowFrames-1);
-          if(slowFrames>=5)reduceRenderCost(p);
-        }
+        element.dataset.fold=String(Math.round(p.fold*100));element.dataset.cooling=p.coolingMode;
         element.dataset.view=p.mode;element.dataset.travel=String(Math.round(p.travel*100));element.dataset.section=String(p.section);
       }
       last=p;

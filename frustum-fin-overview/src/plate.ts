@@ -65,7 +65,7 @@ function dimensions(s:StackStage){
  * The section trims the cover and membrane at different stations and exposes
  * the underlying mating face. Its channels are cavities above a solid floor.
  */
-export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
+export function makePlateParts(s:StackStage,view:PlateFace,withSlider=true):PlatePart[]{
   const {L,H,f,r,point,outside}=dimensions(s);
   const exterior=view==='exterior';
   const full=roundedRect(0,0,L,H,2.2,exterior?2:3);
@@ -199,6 +199,7 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
   if(!exterior)membrane.prism(window,[],-.026,.026,midCut);
   gasket.prism(full,exterior?ports:[...ports,window],-.026,.026,sealCut,exterior?edgesOnly:{});
   membrane.finish();gasket.finish();
+  if (!withSlider) return parts;
   const fin=part('极板外侧活动翅片','fin',true,outside);
   const rail=part('外侧固定导轨','guide',false,outside);
   const seat=part('外侧导热底座与行程挡块','retainer',false,outside);
