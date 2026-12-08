@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createStudio } from './finishes';
-import { createStacks, STAGES, radiusAt, inletHoodRadius } from './stacks';
+import { createStacks, STAGES, inletHoodRadius } from './stacks';
 import { createFront, coneRadiusAt, coneFinHeightAt } from './front';
 import { createCell, createFlow, createPreheatFlow } from './demos';
 
@@ -16,7 +16,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const description = (text:string,x:number,y:number,z:number):Anchor=>({text,point:new THREE.Vector3(x,y,z)});
 const cameraPresets:Record<Mode,{target:number[];width:number;height:number;angle:number[]}> = {
   all:{target:[1020,0,0],width:2530,height:1250,angle:[-.42,.31,1]},
-  preheat:{target:[620,21,0],width:850,height:565,angle:[.55,.78,.86]},
+  preheat:{target:[578,18,0],width:920,height:565,angle:[.55,.78,.86]},
   pair:{target:[954,0,0],width:740,height:560,angle:[.27,.31,1]},
   cell:{target:[0,8,0],width:350,height:245,angle:[.32,.36,1]}
 };
@@ -64,6 +64,7 @@ export default function Viewer(props:Props) {
     controls.enableDamping=!economy; controls.dampingFactor=.12;controls.minZoom=.33;controls.maxZoom=12;
     controls.zoomToCursor=true;
     const stacks=createStacks(), detail=createCell(), pairFlow=createFlow(), preheatFlow=createPreheatFlow();
+    const detailFin = detail.anchors.find(anchor=>anchor.moving)!;
     studio.finishGroup(stacks.group);studio.finishGroup(detail.group);
     scene.add(stacks.group,detail.group,pairFlow.group,preheatFlow.group);
     const grid=new THREE.GridHelper(5000,50,0xa6baba,0xc5d2d2);
@@ -109,7 +110,8 @@ export default function Viewer(props:Props) {
       }
       if(mode==='preheat'){
         const x=557,angle=-Math.PI/28,r=coneRadiusAt(x)+coneFinHeightAt(x);
-        defs=[description('主电机',365,-134,0),description('锥壳固定翅片',x,r*Math.cos(angle),r*Math.sin(angle)),description('一级冷却入口',700,96,0)].filter((_,i)=>i!==1||layers.compressorCase);
+        const motorAngle=-4*2*Math.PI/28;
+        defs=[description('主电机散热翅片',353,165*Math.cos(motorAngle),165*Math.sin(motorAngle)),description('锥壳固定翅片',x,r*Math.cos(angle),r*Math.sin(angle)),description('一级冷却入口',700,96,0)].filter((_,i)=>i!==1||layers.compressorCase);
       }
       svg.replaceChildren();
       annotations=defs.map(anchor=>{
@@ -124,8 +126,9 @@ export default function Viewer(props:Props) {
       if(!p.marks||!width||!height)return;
       if(p.mode==='pair' && annotations.length){
         const point=annotations[0].anchor.point, s=STAGES[0], angle=-2*Math.PI/s.count;
-        const r=radiusAt(s,point.x,'outer')+s.finTravel*p.travel;
-        point.y=r*Math.cos(angle);point.z=r*Math.sin(angle);
+        const anchor=detailFin.point;
+        const r=(s.outerFront+s.innerFront+s.outerRear+s.innerRear)/4+anchor.y;
+        point.set((s.front+s.rear)/2+anchor.x, r*Math.cos(angle)-anchor.z*Math.sin(angle), r*Math.sin(angle)+anchor.z*Math.cos(angle));
       }
       const points=annotations.map((a,i)=>{
         v.copy(a.anchor.point).project(camera);

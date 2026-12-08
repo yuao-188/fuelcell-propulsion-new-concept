@@ -6,11 +6,19 @@ type MaterialKey = 'graphite'|'plate'|'membrane'|'gasket'|'fin'|'guide'|'retaine
 type XY = [number, number];
 export type PlatePart = {label:string; material:MaterialKey; geometry:THREE.BufferGeometry; moving:boolean};
 export const FIN_WIDTH_FRACTION = .4;
-export const FIN_REAR_FRACTION = .96;
+export const FIN_REAR_FRACTION = .87;
 export const FIN_STROKE = 40;
-const ENGAGEMENT = 12;
-const FIN_DEPTH = FIN_STROKE + ENGAGEMENT;
+export const FIN_INNER_OVERHANG = 4;
+const PLATE_BACK = .31;
+const FIN_INNER_FACE = .24;
+const FIN_OUTER_FACE = .68;
 const TAU = 2 * Math.PI;
+
+// The back of a circumferential plate is a radial plane rotated slightly
+// from its mid-plane. A rigid blade must translate parallel to its own guides.
+export function finSlideSlope(s:StackStage) {
+  return Math.tan(TAU / s.count * PLATE_BACK);
+}
 
 export function createPlateMaterials() {
   const make = (name:string,color:string,metalness:number,roughness:number,finish:string) => {
@@ -46,17 +54,21 @@ function dimensions(s:StackStage){
   const radius=(u:number,y:number)=>s.innerFront+(s.innerRear-s.innerFront)*u/L+y;
   const point=(u:number,y:number,z:number)=>new THREE.Vector3(u-L/2,radius(u,y)-mid,
     radius(u,y)*Math.tan(TAU/s.count*z));
-  return {L,H,f,r,mid,point};
+  // Exterior hardware uses constant physical thickness, measured from the
+  // plate back; plate layers themselves follow their angular pitch.
+  const outside=(u:number,y:number,offset:number)=>new THREE.Vector3(
+    u-L/2,radius(u,y)-mid,radius(u,y)*finSlideSlope(s)+offset);
+  return {L,H,f,r,point,outside};
 }
 
 export function plateAnchors(s:StackStage){
-  const {L,H,f,r,point}=dimensions(s);
+  const {L,H,f,r,point,outside}=dimensions(s);
   return [
-    {text:'双极板流道',point:point(.41*L,.57*H,-.122)},
-    {text:'进出口通孔',point:point(.936*L,.228*H,-.16)},
-    {text:'膜电极',point:point(.165*L,.43*H,0)},
-    {text:'固定座与导槽',point:point(f+1.6,H-20,.10)},
-    {text:'活动翅片',point:point((f+r)/2,H-6,.075),moving:true},
+    {text:'双极板流道',point:point(.19*L,.55*H,-.142)},
+    {text:'进出口通孔',point:point(.065*L,.228*H,-.16)},
+    {text:'膜电极',point:point(.345*L,.45*H,.026)},
+    {text:'外侧固定导轨',point:outside(f-.65,.72*H,1.04)},
+    {text:'活动翅片',point:outside((f+r)/2,.82*H,FIN_OUTER_FACE),moving:true},
   ];
 }
 
@@ -65,12 +77,9 @@ export function plateAnchors(s:StackStage){
  * the underlying mating face. Its channels are cavities above a solid floor.
  */
 export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
-  const {L,H,f,r,point}=dimensions(s);
+  const {L,H,f,r,point,outside}=dimensions(s);
   const exterior=view==='exterior';
   const full=roundedRect(0,0,L,H,2.2,exterior?2:3);
-  const slotFloor=H-FIN_DEPTH-2.5;
-  const notch:XY[]=[[0,0],[L,0],[L,H],[r+2,H],[r+2,slotFloor],[f-2,slotFloor],
-    [f-2,H],[0,H]];
   const cutSign=view==='cut'?1:view==='reverseCut'?-1:0;
   const parts:PlatePart[]=[];
   type Cut = number|undefined;
@@ -78,11 +87,11 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
   const edgesOnly:Surface={low:false,high:false};
   // A half-space in the developed plate plane; all interfaces share the same
   // diagonal. Triangulated prisms get a material cross-section at that plane.
-  const sideValue=(v:XY,limit:number)=>v[0]/L+.22*v[1]/H-limit;
+  const sideValue=(v:XY,limit:number)=>limit-v[0]/L-.12*v[1]/H;
   const intersect=(a:XY,b:XY,da:number,db:number):XY=>{
     const t=da/(da-db);return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
   };
-  const part=(label:string,material:MaterialKey,moving=false)=>{
+  const part=(label:string,material:MaterialKey,moving=false,toLocal=point)=>{
     const vertices:number[]=[], shades:number[]=[];
     const tint=material==='graphite'||material==='plate';
     function emit(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,tone=1){
@@ -99,7 +108,7 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
       const [outline,...bores]=rings.map(path=>path.map(q=>new THREE.Vector2(...q)));
       const triangles=surface.low===false&&surface.high===false&&cut===undefined?[]:
         THREE.ShapeUtils.triangulateShape(outline,bores);
-      const lift=(q:XY,z:number)=>point(q[0],q[1],z);
+      const lift=(q:XY,z:number)=>toLocal(q[0],q[1],z);
       function wall(a:XY,b:XY){
         const A=lift(a,z0),B=lift(b,z0),C=lift(b,z1),D=lift(a,z1);
         emit(A,B,C,surface.wallTone);emit(A,C,D,surface.wallTone);
@@ -147,18 +156,18 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
     return {prism,finish};
   };
 
-  // The bent groups of parallel passages share two collector grooves. The
-  // return crest falls below the radial travel pocket in the aft dry edge.
+  // The passages face the membrane and share a pair of collector grooves.
+  // The exterior slider leaves both flow fields and their seals uninterrupted.
   const A=.132*L,B=.868*L;
-  const lower=.105*H,high=.91*H,lowCrest=slotFloor-3.2;
-  const crest:XY[]=[[A,high],[.405*L,high],[.431*L,high-.9],[.454*L,high-4.5],
-    [.515*L,lowCrest+5.5],[.539*L,lowCrest+.8],[.553*L,lowCrest],[B,lowCrest]];
+  const lower=.105*H,high=.91*H,lowCrest=.87*H;
+  const crest:XY[]=[[A,high],[.30*L,high],[.36*L,.90*H],[.44*L,.855*H],
+    [.50*L,.845*H],[.57*L,.845*H],[.64*L,lowCrest],[B,lowCrest]];
   const portX=[.065*L,.935*L],portY=[.228*H,.365*H];
   const portHalfX=.025*L,portHalfY=2.9;
   const port=(x:number,y:number)=>roundedRect(x-portHalfX,y-portHalfY,x+portHalfX,y+portHalfY,2.1,exterior?2:3);
   const ports=portX.flatMap(x=>portY.map(y=>port(x,y)));
   for(const sign of [-1,1]){
-    const showCut=sign===cutSign ? .168 : undefined;
+    const showCut=sign===cutSign ? .45 : undefined;
     const plate=part(sign<0?'阴极双极板与内侧平行流道':'阳极双极板与内侧平行流道',
       sign<0?'plate':'graphite');
     const pass=sign<0?0:1,y=portY[pass];
@@ -166,20 +175,13 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
       plate.prism(outer,holes,Math.min(sign*a,sign*b),Math.max(sign*a,sign*b),showCut,surface);
     }
     const floorShade:Surface=sign<0?{highTone:.50}:{lowTone:.50};
-    layer(full,ports,.142,.31,exterior?{low:sign<0,high:sign>0}:floorShade);
-    if(exterior){
-      // Only the opposite face of the dry pocket can be seen through its
-      // open edge; the remainder faces the sealed electrochemical assembly.
-      layer(rect(f-2,slotFloor,r+2,H),[],.142,.142,
-        {low:sign>0,high:sign<0,sides:false,...floorShade});
-    }
+    layer(full,ports,.142,PLATE_BACK,exterior?{low:sign<0,high:sign>0}:floorShade);
     const l=portX[0]-portHalfX-1.3,rt=portX[1]+portHalfX+1.3,hh=portHalfY+1.35;
     const recess:XY[]=[[A,lower],[B,lower],[B,y-hh],[rt-2,y-hh],[rt,y-hh+2],
       [rt,y+hh-2],[rt-2,y+hh],[B,y+hh],...crest.slice().reverse(),
       [A,y+hh],[l+2,y+hh],[l,y+hh-2],[l,y-hh+2],[l+2,y-hh],[A,y-hh]];
-    // Thin dry land separates the fin pocket and the recessed active face.
     const inactive=portX.map(x=>port(x,portY[1-pass]));
-    layer(notch,[recess,...inactive],.026,.142,exterior?edgesOnly:{wallTone:.74});
+    layer(full,[recess,...inactive],.026,.142,exterior?edgesOnly:{wallTone:.74});
     if(exterior){plate.finish();continue;}
     const xStart=A+4.8,xEnd=B-4.8;
     const guide:XY[]=[[xStart,high],...crest.slice(1,-1),[xEnd,lowCrest]];
@@ -203,30 +205,32 @@ export function makePlateParts(s:StackStage,view:PlateFace):PlatePart[]{
   const membrane=part('膜电极','membrane'),gasket=part('周边密封垫','gasket');
   const window:XY[]=[[A-1.6,lower-2],[B+1.6,lower-2],[B+1.6,lowCrest+1.4],
     ...crest.slice(1,-1).reverse().map(([x,y]):XY=>[x,y+1.4]),[A-1.6,high+1.4]];
-  const midCut=cutSign===0?undefined:.335;
-  const sealCut=cutSign===0?undefined:.315;
+  const midCut=cutSign===0?undefined:.32;
+  const sealCut=cutSign===0?undefined:.33;
   if(!exterior)membrane.prism(window,[],-.026,.026,midCut);
-  gasket.prism(notch,exterior?ports:[...ports,window],-.026,.026,sealCut,exterior?edgesOnly:{});
+  gasket.prism(full,exterior?ports:[...ports,window],-.026,.026,sealCut,exterior?edgesOnly:{});
   membrane.finish();gasket.finish();
-  // The blade occupies the dry edge between the backs of the two plates.
-  // Its outside follows the taper; the two guide lips retain the last 12 mm.
-  const fin=part('径向活动翅片','fin',true),rail=part('固定座与导槽','guide'),seat=part('导槽限位座','retainer');
-  fin.prism([[f,H-FIN_DEPTH+1.5],[f+1.6,H-FIN_DEPTH],[r-1.6,H-FIN_DEPTH],[r,H-FIN_DEPTH+1.5],
-    [r,H-2.1],[r-1.7,H],[f+1.7,H],[f,H-2.1]],[],.021,.073);
-  for(const [a,b,direction] of [[f-1.8,f-.15,1],[r+.15,r+1.8,-1]]){
-    rail.prism(rect(a,slotFloor+.25,b,H-.7),[],-.138,.122);
-    rail.prism(rect(direction>0?a:b-3.6,slotFloor+.25,direction>0?a+3.6:b,H-.7),[],.098,.134);
-    rail.prism(rect(direction>0?a:b-3.6,slotFloor+.25,direction>0?a+3.6:b,H-.7),[],-.141,-.109);
+  const fin=part('极板外侧活动翅片','fin',true,outside);
+  const rail=part('外侧固定导轨','guide',false,outside);
+  const seat=part('外侧导热底座与行程挡块','retainer',false,outside);
+  const bottom=-FIN_INNER_OVERHANG;
+  fin.prism([[f,bottom+1.5],[f+1.6,bottom],[r-1.6,bottom],[r,bottom+1.5],
+    [r,H-2.1],[r-1.7,H],[f+1.7,H],[f,H-2.1]],[],FIN_INNER_FACE,FIN_OUTER_FACE);
+  seat.prism(rect(f-1.5,2,r+1.5,H-2),[],0,FIN_INNER_FACE);
+  const lugY=.21*H, lugHeight=2;
+  for(const [edge,inward] of [[f,1],[r,-1]]){
+    const strip=(u0:number,u1:number,y0:number,y1:number)=>{
+      const x0=edge+u0*inward,x1=edge+u1*inward;
+      return rect(Math.min(x0,x1),y0,Math.max(x0,x1),y1);
+    };
+    // The channel is open at both radial ends. Its web bolts against the
+    // plate back; the overhanging lip captures the sliding blade edge.
+    rail.prism(strip(-2.4,-1.5,1.6,H-1.6),[],0,.76);
+    rail.prism(strip(-2.4,1.8,1.6,H-1.6),[],.76,1.04);
+    fin.prism(strip(-1.15,0,lugY,lugY+lugHeight),[],.33,.56);
+    for(const y of [lugY-1.25,lugY+lugHeight+FIN_STROKE])
+      seat.prism(strip(-1.5,-.10,y,y+1.25),[],FIN_INNER_FACE,.75);
   }
-  seat.prism(rect(f-.15,slotFloor+.25,r+.15,H-FIN_DEPTH-.12),[],-.136,.122);
-  // The fins are captured by a pin on each side in slots along the guide.
-  // The pin contacts these end stops as the last exposed travel is consumed.
-  const movingStop=part('翅片限位耳','fin',true);
-  for(const x of [f+2.2,r-3.7]){
-    movingStop.prism(rect(x,H-FIN_DEPTH+2,x+1.5,H-FIN_DEPTH+4),[],.073,.139);
-    const a = x < (f+r)/2 ? f-1.55 : x, b = x < (f+r)/2 ? x+1.5 : r+1.55;
-    seat.prism(rect(a,H-FIN_DEPTH+4+FIN_STROKE,b,H-FIN_DEPTH+5.4+FIN_STROKE),[],.081,.098);
-  }
-  rail.finish();seat.finish();fin.finish();movingStop.finish();
+  rail.finish();seat.finish();fin.finish();
   return parts;
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createPlateMaterials, FIN_REAR_FRACTION, FIN_STROKE, FIN_WIDTH_FRACTION, makePlateParts } from './plate';
+import { createPlateMaterials, FIN_REAR_FRACTION, FIN_STROKE, FIN_WIDTH_FRACTION, finSlideSlope, makePlateParts } from './plate';
 
 export interface StackStage {
   index: number;
@@ -103,13 +103,16 @@ function updateBatch({ mesh, s, moving, cutAngle }: Batch, travel: number) {
   const count = cutAngle === undefined ? s.count : 1;
   const x = (s.front+s.rear)/2;
   const center = (s.outerFront+s.innerFront+s.innerRear+s.outerRear)/4;
-  const r = center + (moving ? s.finTravel*travel : 0);
+  const stroke = moving ? s.finTravel*travel : 0;
+  const r = center + stroke;
+  const sideOffset = stroke * finSlideSlope(s);
   for (let k = 0; k < count; k++) {
     // Interior of the retained half first. The two boundary plates are
     // replaced by the exact stepped sections when the housing opens.
     const a = cutAngle ?? angleForCell(s, (k + s.count/2 + 1) % s.count);
     matrix.makeRotationX(a);
-    matrix.setPosition(x, r*Math.cos(a), r*Math.sin(a));
+    const cos = Math.cos(a), sin = Math.sin(a);
+    matrix.setPosition(x, r*cos - sideOffset*sin, r*sin + sideOffset*cos);
     mesh.setMatrixAt(k,matrix);
   }
   mesh.instanceMatrix.needsUpdate=true;

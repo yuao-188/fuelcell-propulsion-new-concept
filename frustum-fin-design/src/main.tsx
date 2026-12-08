@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { Aperture, ArrowDownToLine, ArrowUpFromLine, Box, Check, Layers3, Move3D, Pause, Play, RotateCcw, SlidersHorizontal, Wind } from 'lucide-react';
 import Viewer, { type Mode, type Layers, type Pose } from './Viewer';
 import { STAGES } from './stacks';
+import { FIN_INNER_OVERHANG } from './plate';
 import './styles.css';
 
 const views = [
@@ -12,7 +13,7 @@ const views = [
   { id: 'pair', title: '两级换热气流', icon: Wind }
 ] as const;
 const captions: Record<Mode, string> = {
-  all: '五级凸台电堆', preheat: '压气机锥壳与一级入口', cell: '单电池局部剖面与活动翅片', pair: '一级电堆 → 二级冷却入口'
+  all: '五级凸台电堆', preheat: '电机散热翅片、压气机与一级入口', cell: '单电池局部剖面与外置活动翅片', pair: '一级电堆 → 二级冷却入口'
 };
 const layerNames: [keyof Layers, string][] = [
   ['nacelle', '前端短机匣'], ['compressorCase','压气机锥壳与固定翅片'],
@@ -72,8 +73,8 @@ function App() {
         </section>
         {mode!=='cell'&&<section className="control-block"><h3>剖切方式</h3><div className="seg">{[true,false].map(val=><button key={String(val)} aria-pressed={section===val} onClick={()=>setSections(old=>({...old,[mode]:val}))}>{val?'轴向半剖':'完整外观'}</button>)}</div></section>}
         {mode==='all'&&<section className="control-block"><h3>电堆轴向尺寸</h3><div className="stage-list">{STAGES.map((s,i)=><div key={s.index}><span><b>{numerals[i]}</b>级</span><div className="dim-line"><i style={{width:Math.round(s.length/240*100)+'%'}}/></div><span>{Number(s.length.toFixed(1))} mm</span></div>)}</div><p className="note">相邻电堆端面净距 80 mm</p></section>}
-        {mode==='cell'&&<section className="control-block"><h3>一级单片</h3><p>翅片宽 {cellFinWidth} mm，占极板轴向宽度的 40%。收回时与极板外缘齐平，完全展开时径向伸出 {STAGES[0].finTravel} mm。</p></section>}
-        {animates&&<section className="control-block"><div className="section-title"><h3>气流路径</h3><button className="play" aria-label={playing?'暂停气流':'播放气流'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={13}/>:<Play size={13}/>} {playing?'暂停':'播放'}</button></div><ul className="legend"><li><i className="cold"/>外侧冷却来流</li><li><i className="hot"/>{mode==='pair'?'受热气流进入二级冷却通道':'受热气流进入一级冷却通道'}</li>{mode==='pair'&&<li><i className="exhaust"/>一级堆内排气进入中心导流道</li>}</ul><p>{mode==='pair'?'来流沿一级单片外缘掠过活动翅片，再由二级固定罩导入板间冷却通道。':'前方主电机通过壳体接合面把热量传至锥壳。空气掠过锥壳的固定翅片，流向一级电堆。'}</p><p className="note">颜色示意空气吸热过程。</p></section>}
+        {mode==='cell'&&<section className="control-block"><h3>一级单片</h3><p>翅片装在双极板背向膜电极的一面，宽 {cellFinWidth} mm，占极板轴向宽度的 40%。收回时外端与极板外缘齐平，内端伸入中央孔 {FIN_INNER_OVERHANG} mm。展开时外端越过极板外缘 {STAGES[0].finTravel} mm。</p></section>}
+        {animates&&<section className="control-block"><div className="section-title"><h3>气流路径</h3><button className="play" aria-label={playing?'暂停气流':'播放气流'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={13}/>:<Play size={13}/>} {playing?'暂停':'播放'}</button></div><ul className="legend"><li><i className="cold"/>外侧冷却来流</li><li><i className="hot"/>{mode==='pair'?'受热气流进入二级冷却通道':'受热气流进入一级冷却通道'}</li>{mode==='pair'&&<li><i className="exhaust"/>一级堆内排气进入中心导流道</li>}</ul><p>{mode==='pair'?'来流沿一级单片外缘掠过活动翅片，再由二级固定罩导入板间冷却通道。':'空气沿金色主电机的轴向翅片流动，接着掠过压气机锥壳上的固定翅片，再进入一级电堆。'}</p><p className="note">颜色示意空气吸热过程。</p></section>}
         {(mode==='all'||mode==='preheat')&&<details className="control-block layer-block"><summary>部件显隐</summary><div>{layerNames.map(([id,label])=><label className="check" key={id}><input type="checkbox" checked={layers[id]} onChange={e=>{const value=e.currentTarget.checked;setLayers(old=>({...old,[id]:value}));}}/><span><Check size={11}/></span>{label}</label>)}</div></details>}
         <div className="control-block bottom-set"><label className="check"><input type="checkbox" checked={marks} onChange={e=>setMarks(e.currentTarget.checked)}/><span><Check size={11}/></span>部件标注</label></div>
       </aside>

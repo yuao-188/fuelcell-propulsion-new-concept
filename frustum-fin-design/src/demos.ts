@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { STAGES, radiusAt, hoodFront, inletHoodRadius, collectorRadius } from './stacks';
 import { coneFinHeightAt, coneRadiusAt } from './front';
-import { createPlateMaterials, makePlateParts, plateAnchors } from './plate';
+import { createPlateMaterials, finSlideSlope, makePlateParts, plateAnchors } from './plate';
 
 const V = THREE.Vector3;
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
@@ -23,12 +23,15 @@ export function createCell() {
 
   const anchors = plateAnchors(stage);
   const tracking = anchors.filter(anchor => anchor.moving).map(anchor => ({
-    point: anchor.point, closedY: anchor.point.y
+    point: anchor.point, closedY: anchor.point.y, closedZ: anchor.point.z
   }));
   function setTravel(t: number) {
     const stroke = stage.finTravel * clamp01(t);
-    slider.position.y = stroke;
-    for (const anchor of tracking) anchor.point.y = anchor.closedY + stroke;
+    slider.position.set(0, stroke, stroke * finSlideSlope(stage));
+    for (const anchor of tracking) {
+      anchor.point.y = anchor.closedY + slider.position.y;
+      anchor.point.z = anchor.closedZ + slider.position.z;
+    }
   }
   return { group, anchors, setTravel };
 }
@@ -177,9 +180,13 @@ export function createPreheatFlow() {
     return v*v*((1+2*u)*startRadius + u*span*startSlope)
       + u*u*((3-2*u)*endRadius - v*span*endSlope);
   };
-  const gapAngle = (x:number) => Math.PI/stage.count * THREE.MathUtils.smoothstep(x,610,stage.front);
+  // The main motor and the compressor have staggered axial ribs. Cross
+  // between their channels in the rib-free gap at the casing seam.
+  const gapAngle = (x:number) =>
+    (Math.PI/28) * (1 - THREE.MathUtils.smoothstep(x,413,460))
+    + Math.PI/stage.count * THREE.MathUtils.smoothstep(x,610,stage.front);
   return streamlines([
-    {curve:new StreamPath(406,stage.rear-8,radius,gapAngle),heating:[461,leaveCase],phase:.24,arrowCount:5},
-    {curve:new StreamPath(416,stage.rear-32,radius,x=>Math.PI-gapAngle(x)),heating:[461,leaveCase],phase:.62,arrowCount:4,thin:true},
+    {curve:new StreamPath(282,stage.rear-8,radius,gapAngle),heating:[282,leaveCase],phase:.24,arrowCount:5},
+    {curve:new StreamPath(292,stage.rear-32,radius,x=>Math.PI-gapAngle(x)),heating:[292,leaveCase],phase:.62,arrowCount:4,thin:true},
   ],true);
 }

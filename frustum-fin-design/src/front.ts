@@ -121,7 +121,7 @@ function finGeometry() {
 }
 
 export async function createFront() {
-  const sourceURL = new URL('./assets/front.glb', document.baseURI);
+  const sourceURL = new URL('./assets/front.glb?v=axial-motor-fins', document.baseURI);
   const gltf = await new GLTFLoader().loadAsync(sourceURL.href);
   const group = new THREE.Group();
   group.name = '风扇、电机与双级压气机';
@@ -165,7 +165,10 @@ export async function createFront() {
     const x = 438 + 302 * t;
     return {x, outer:coneRadiusAt(x), inner:153 - 139 * blend};
   });
-  const innerSkin = [{x:210, outer:156, inner:153}, {x:438, outer:156, inner:153}];
+  // The short intake and transition lands surround the vented end caps.
+  // The gold finned barrel between them is directly exposed to the air.
+  const inletLand = [{x:210, outer:156, inner:153}, {x:264, outer:156, inner:153}];
+  const outletLand = [{x:419, outer:156, inner:153}, {x:438, outer:156, inner:153}];
   const interfaceRing = [
     {x:426, outer:153, inner:150}, {x:432, outer:153, inner:150},
   ];
@@ -179,7 +182,8 @@ export async function createFront() {
   for (const isSection of [false, true]) {
     const shellGroup = isSection ? section : full;
     for (const [name, profile, material] of [
-      ['贴身进气内壁', innerSkin, skin], ['主电机导热接合面', interfaceRing, bonding],
+      ['贴身进气内壁前段', inletLand, skin], ['贴身进气内壁后段', outletLand, skin],
+      ['主电机导热接合面', interfaceRing, bonding],
       ['电机至锥壳接缝', seam, bonding], ['压气机收缩锥壳', cone, caseMetal],
     ] as const) {
       const part = new THREE.Mesh(shellGeometry(profile, isSection), material);

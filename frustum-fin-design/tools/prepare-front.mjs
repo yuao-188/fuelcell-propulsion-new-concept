@@ -1,4 +1,5 @@
 import { Document, NodeIO } from '@gltf-transform/core';
+import ManifoldModule from 'manifold-3d';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -9,6 +10,49 @@ const output = new Document();
 const scene = output.createScene('进气与共轴压气机');
 const binary = output.createBuffer();
 const materialCache = new Map();
+
+// Replace the interruption left by the old motor cooling jacket with cast
+// longitudinal fins. Unioning the roots with the original body also retains
+// the existing through-vents and prevents any duplicate visible surfaces.
+async function finnedMotor(primitive) {
+  const api = await ManifoldModule();
+  api.setup();
+  const {Manifold, Mesh} = api;
+  const input = new Mesh({
+    numProp:3,
+    vertProperties:primitive.getAttribute('POSITION').getArray(),
+    triVerts:new Uint32Array(primitive.getIndices().getArray()),
+  });
+  input.merge();
+  const body = new Manifold(input);
+  const root = 143;
+  const points = [];
+  // x, height above root: leave an exposed land ahead of each silver cap.
+  for (const [x,h] of [[270.5, 4.5], [277, 15], [283, 21], [286, 22],
+    [397, 22], [400, 21], [406, 15], [412.5, 4.5]]) {
+    for (const sign of [-1, 1]) {
+      for (const [rise,width] of [[0,4.6], [h*.27,3.5], [h-1.3,1.85], [h,1.0]]) {
+        points.push([x, root + rise, sign * width]);
+      }
+    }
+  }
+  const blade = Manifold.hull(points);
+  const fins = Array.from({length:28}, (_, i) => blade.rotate([i * 360 / 28, 0, 0]));
+  const result = Manifold.union([body, ...fins]);
+  if (result.status() !== 'NoError') throw new Error('Invalid finned motor housing');
+  const withNormals = result.calculateNormals(0, 35);
+  const data = withNormals.getMesh();
+  const positions = new Float32Array(data.numVert * 3);
+  const normals = new Float32Array(positions.length);
+  for (let i = 0; i < data.numVert; i++) {
+    const offset = i * data.numProp;
+    positions.set(data.vertProperties.subarray(offset, offset + 3), i * 3);
+    normals.set(data.vertProperties.subarray(offset + 3, offset + 6), i * 3);
+  }
+  const indices = new Uint32Array(data.triVerts);
+  for (const part of [withNormals, result, ...fins, blade, body]) part.delete();
+  return {positions, normals, indices};
+}
 
 // Both shells run to the original 14 mm lumen at x740. The replacement
 // contraction starts at the rear of the main motor, forty-two mm earlier.
@@ -36,8 +80,13 @@ for (const node of original.getRoot().listNodes()) {
   if (id === 'outer-shell-mounting-ears') continue;
   const mesh = output.createMesh(id);
   for (const source of node.getMesh().listPrimitives()) {
-    const positions = new Float32Array(source.getAttribute('POSITION').getArray());
-    const normals = new Float32Array(source.getAttribute('NORMAL').getArray());
+    const {positions, normals, indices:indexSource} = id === 'main-motor'
+      ? await finnedMotor(source)
+      : {
+        positions:new Float32Array(source.getAttribute('POSITION').getArray()),
+        normals:new Float32Array(source.getAttribute('NORMAL').getArray()),
+        indices:source.getIndices().getArray(),
+      };
     if (id.startsWith('compressor-')) {
       for (let i = 0; i < positions.length; i += 3) {
         const [x, y, z] = positions.subarray(i, i + 3);
@@ -56,7 +105,6 @@ for (const node of original.getRoot().listNodes()) {
     for (const [name, values] of [['POSITION', positions], ['NORMAL', normals]]) {
       primitive.setAttribute(name, output.createAccessor().setType('VEC3').setArray(values).setBuffer(binary));
     }
-    const indexSource = source.getIndices().getArray();
     const indices = positions.length / 3 < 65536 ? new Uint16Array(indexSource) : new Uint32Array(indexSource);
     primitive.setIndices(output.createAccessor().setType('SCALAR').setArray(indices).setBuffer(binary));
     mesh.addPrimitive(primitive);
