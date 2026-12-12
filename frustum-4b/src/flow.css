@@ -1,0 +1,38 @@
+.b4-flow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #eff5f6;
+  color: #193e4e;
+  touch-action: pan-x;
+}
+.b4-flow svg {
+  flex: 1 0 auto;
+  display: block;
+  width: 100%;
+  min-width: 780px;
+  height: 100%;
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  fill: currentColor;
+}
+.b4-flow g {transition: opacity .32s}
+.b4-flow .b4-number {font-size:14.5px;font-weight:650}
+.b4-flow .b4-head {font-size:16px;font-weight:650}
+.b4-flow .b4-caption {font-size:14px;font-weight:650}
+.b4-flow .b4-name {font-size:16px;font-weight:700}
+.b4-flow .b4-unit {font-size:13px;font-weight:550}
+.b4-flow .b4-node {font-size:15px;font-weight:650}
+.b4-flow .b4-temperature {font-size:13.5px;font-weight:600}
+.b4-flow .b4-conduit,.b4-flow .b4-current {stroke-linejoin:round;stroke-linecap:round}
+.b4-flow .b4-current {stroke-dasharray:7 21;animation:b4-advect .76s linear infinite;opacity:.92;fill:none}
+.b4-flow .b4-muted {opacity:.18}
+.b4-flow .b4-muted .b4-current {visibility:hidden}
+@keyframes b4-advect {from {stroke-dashoffset:0} to {stroke-dashoffset:-28}}
+.b4-flow[data-playing=no] .b4-current {animation-play-state:paused}
+.b4-flow[data-playing=no] g{transition:none}
+
