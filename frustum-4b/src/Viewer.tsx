@@ -3,25 +3,25 @@ import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {createStudio} from './finishes'
 import {createFront} from './front'
-import {buildModule,pipes,envelope} from './assembly'
+import {buildModule,pipes} from './assembly'
 import {createDetail} from './stacks'
 import {createMixer} from './mixer'
 import {paths} from './paths'
-import {State,base,stages,pack,tail} from './design'
+import {State,base,stages,pack,span,tail} from './design'
 const preset=(s:State)=>{
  const {x,r,ro,ri}=stages[s.idx]
  function fit(target:number[],width:number,height:number,angle:number[],horizontal=false){return {target,width,height,angle,horizontal}}
- if(s.lens==='holes')return fit([2,120,0],30,18,[-1,.07,.20],true)
- if(s.lens==='plate')return fit([23,120,0],272,108,[-1,.075,1.04],true)
- if(s.lens==='sector')return fit([211,r-13,-88],496,180,[.33,.04,1])
- if(s.lens==='lobes')return fit([52,r-12,0],492,220,[1,.63,.10])
- if(s.lens==='ring')return fit([208,0,s.half?-100:0],1730,1420,[-1,.32,.59])
- if(s.mode==='stack')return fit([x+pack+146,0,s.half?-220:0],1350,ro*2.5,[-.52,.22,1])
- if(s.mode==='flow'&&s.step===1)return fit([base+311,390,-14],1210,545,[.1,.13,1])
- if(!s.half&&s.lens==='assembly'&&(s.mode==='return'||s.mode==='ejector'))return fit([x+370,0,0],1700,1540,[-.62,.35,1])
- if(s.mode==='return')return fit([base+345,382,-18],1050,562,[.12,.13,1])
- if(s.mode==='ejector')return fit([x+266,(ro+ri)*.5+60,0],1200,565,[.13,.105,1])
- return fit([2520,0,s.half?-93:0],5500,1910,[-.54,.35,1])
+ if(s.lens==='holes')return fit([2,65,0],30,18,[-1,.07,.20],true)
+ if(s.lens==='plate')return fit([24,65,0],159,86,[-1,.075,1.04],true)
+ if(s.lens==='sector')return fit([211,r-8,-42],508,177,[.33,.04,1])
+ if(s.lens==='lobes')return fit([52,r-8,0],247,161,[1,.63,.10])
+ if(s.lens==='ring')return fit([208,0,s.half?-74:0],905,715,[-1,.32,.59])
+ if(s.mode==='stack')return fit([x+pack+span/2,0,s.half?-105:0],1020,ro*2.67,[-.52,.22,1])
+ if(s.mode==='flow'&&s.step===1)return fit([base+539,76,-14],1790,764,[.1,.13,1])
+ if(!s.half&&s.lens==='assembly'&&(s.mode==='return'||s.mode==='ejector'))return fit([x+633,0,0],1680,875,[-.62,.35,1])
+ if(s.mode==='return')return fit([base+539,68,-18],1790,776,[.12,.13,1])
+ if(s.mode==='ejector')return fit([x+82,(ro+ri)*.5+30,0],1040,394,[.13,.105,1])
+ return fit([tail*.501,-62,s.half?-70:0],s.pose==='iso'?tail*.754:tail+1200,s.pose==='iso'?2780:2040,[-1.365,.344,1])
 }
 function free(g:T.Object3D){
  const mats=new Set<T.Material>(),geos=new Set<T.BufferGeometry>(),maps=new Set<T.Texture>()
@@ -79,7 +79,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'&&!p.horizontal&&active.current.lens!=='lobes'){
       if(active.current.mode==='overview'||active.current.mode==='flow'){w=h=1730}
-      else if(active.current.mode==='stack'||active.current.lens==='ring')w=h=1520
+      else if(active.current.mode==='stack'||active.current.lens==='ring')w=h=779
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)
@@ -93,7 +93,7 @@ export default function Viewer({s}:{s:State}){
    if(p.horizontal&&v.pose==='side')dir=[-.36,.05,1]
    if(v.pose==='end'&&v.lens==='lobes')dir=[1,0,0]
    if(v.pose==='end'&&(v.mode==='overview'||v.mode==='flow'||v.mode==='stack'||v.lens==='ring'))target.z=0
-   if(v.pose==='end'&&v.lens==='sector')target.z=-90
+   if(v.pose==='end'&&v.lens==='sector')target.z=-45
    camera.up.set(0,1,0)
    if(p.horizontal)camera.up.set(0,0,1)
    camera.position.copy(target).addScaledVector(new T.Vector3().fromArray(dir).normalize(),p.width*2.6)
@@ -101,19 +101,14 @@ export default function Viewer({s}:{s:State}){
    controls.update();resize();studio.frameLighting(p.target,p.width,v.mode==='overview');changed=true
   }
   const built=new Map<string,ReturnType<typeof buildModule>>()
-  const systems=new Map<boolean,T.Group>(),covers=new Map<boolean,T.Group>()
+  const systems=new Map<boolean,T.Group>()
   const cacheGroup=new T.Group();scene.add(cacheGroup)
   let special:T.Group|undefined,gas:ReturnType<typeof paths>|undefined
-  const grid=new T.GridHelper(7500,75,'#a6bac3','#adbec6')
-  grid.material.transparent=true;grid.material.opacity=.21;grid.position.set(2445,-694,0);scene.add(grid)
+  const grid=new T.GridHelper(9600,80,'#a6bac3','#adbec6')
+  grid.material.transparent=true;grid.material.opacity=.21;grid.position.set(tail*.5,-640,0);scene.add(grid)
   function assembly(v:State){
     for(const unit of built.values())unit.g.visible=false
     for(const tube of systems.values())tube.visible=false
-    for(const cover of covers.values())cover.visible=false
-    if(v.mode==='flow'||(v.mode==='overview'&&v.layers.duct)){
-      if(!covers.has(v.half)){const a=envelope(v.half);covers.set(v.half,a);scene.add(a)}
-      covers.get(v.half)!.visible=true
-    }
     grid.visible=v.mode==='overview';updateFront(v)
     if(special){free(special);special=undefined}
     if(gas){gas=undefined;pen.clearRect(0,0,trace.width,trace.height)}

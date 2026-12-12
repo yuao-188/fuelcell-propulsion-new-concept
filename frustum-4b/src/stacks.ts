@@ -1,10 +1,10 @@
 import * as THREE from 'three';
+import { cells as N, holes, length, starts, stages } from './design';
 
 // All dimensions are millimetres.  The array is wrapped around X, with the
 // two open channel faces normal to X.  The half view retains negative Z.
-const N = 900, delta = 2*Math.PI/N, holes = 184, pitch = 1.25, length = 46;
-const inner = (i:number) => 260 + 10*i;
-const starts = [60,186];
+const delta=2*Math.PI/N, pitch=1.25, land=5;
+const active=holes*pitch, width=active+2*land, seal=length-land;
 type P = [number,number,number];
 
 function material(metalness:number, roughness:number, map:THREE.Texture|null = null) {
@@ -39,12 +39,17 @@ class Surface {
     return g;
   }
   add(group:THREE.Group,name:string,mat:THREE.Material) {
-    const mesh=new THREE.Mesh(this.geometry(),mat); mesh.name=name;
+    // Each stage contains eight translated copies of the same annulus.
+    const mesh=new THREE.InstancedMesh(this.geometry(),mat,starts.length);
+    const position=new THREE.Matrix4();
+    starts.forEach((x,i)=>mesh.setMatrixAt(i,position.makeTranslation(x,0,0)));
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.name=name;
     group.add(mesh);
   }
 }
 
-// The assembly uses a pitch-accurate, mip-filtered image for the 1,656,000
+// The assembly uses a pitch-accurate, mip-filtered image for the
 // channel mouths. The detail mesh below models each opening with real walls.
 function atlas(w:number,h:number,sample:(u:number,v:number)=>number) {
   const a=new Uint8Array(w*h*4);
@@ -62,20 +67,20 @@ function atlas(w:number,h:number,sample:(u:number,v:number)=>number) {
 
 export function createStack(index:number,half:boolean) {
   const group = new THREE.Group();
-  const r=inner(index), R=r+240;
-  group.name='第'+(index+1)+'级 · 双短堆';
-  group.userData={cellsPerPack:N,channelCountPerCell:holes,channelLength:length,clearAreaMm2:2*N*holes};
+  const {ri:r,ro:R}=stages[index];
+  group.name='第'+(index+1)+'级 · 四对并联短堆';
+  group.userData={packCount:starts.length,cellsPerPack:N,channelCountPerCell:holes,channelLength:length,clearAreaMm2:starts.length*N*holes};
   const mouth=new Surface(), collar=new Surface(), skirt=new Surface(), slice=new Surface();
   const n=half?N/2:N, a0=half?Math.PI:0;
   const stations=Array.from({length:n+1},(_,k)=>[Math.cos(a0+k*delta),Math.sin(a0+k*delta)]);
-  for(const start of starts) {
-    // Each face has 900 separate wedge pitches (450 after sectioning).
+  {
+    // Each face has a texel repeat for every individual wedge.
     function strip(s:Surface,a:number,b:number,c:number,d:number,col:string,step=1) {
       const color=new THREE.Color(col);
       for(let k=0;k<=n;k+=step){
         const [co,si]=stations[k];
-        const j=s.put([start+a,b*co,b*si],color,k,0);
-        s.put([start+c,d*co,d*si],color,k,1);
+        const j=s.put([a,b*co,b*si],color,k,0);
+        s.put([c,d*co,d*si],color,k,1);
         if(k) s.indices.push(j-2,j,j+1,j-2,j+1,j-1);
       }
     }
@@ -99,12 +104,12 @@ export function createStack(index:number,half:boolean) {
       }
     }
     if(half) for(const dir of [1,-1]){
-      const centre=start+length*.5;
-      const p=(x:number,d:number):P=>[start+x,dir*(r+d),0];
+      const centre=length*.5;
+      const p=(x:number,d:number):P=>[x,dir*(r+d),0];
       // Boundaries of the exposed repeat. The skew cut reveals both the
-      // 184 axial cooling webs and the membrane lying behind the plate.
-      slice.quad(p(0,5),p(length,5),p(length,235),p(0,235),'white');
-      for(const end of [0,240]){
+      // axial cooling webs and the membrane lying behind the plate.
+      slice.quad(p(0,5),p(length,5),p(length,width-land),p(0,width-land),'white');
+      for(const end of [0,width]){
         const e=end===0?1:-1;
         const points=[p(0,end+5*e),p(length,end+5*e),p(length,end+e),p(length-1,end),p(1,end),p(0,end+e)];
         const colour=new THREE.Color('#b2c3cb');
@@ -115,7 +120,7 @@ export function createStack(index:number,half:boolean) {
     }
   }
   const pattern=atlas(32,holes*8,(u,v)=>{
-    const t=(r+5+230*v)*delta, z=Math.abs(u-.5)*t, y=Math.abs((v*holes)%1-.5)*pitch;
+    const t=(r+land+active*v)*delta, z=Math.abs(u-.5)*t, y=Math.abs((v*holes)%1-.5)*pitch;
     if(Math.max(z,y)<.5) return Math.max(z,y)>.424?0x314854:0x132531;
     if(u<.052) return 0x407e81;
     if(u>.946) return 0x91a7ad;
@@ -139,11 +144,11 @@ export function createStack(index:number,half:boolean) {
 }
 
 // A real cut of the annular stack. Each cell's sides converge to the engine
-// centre, but the cooling channels remain square and parallel over all 46 mm.
+// centre, but the cooling channels remain square and parallel over the entire length.
 export function createDetail(index:number, expose=false) {
   const root = new THREE.Group();
-  root.name='双极板 · 184 个轴向贯穿方孔';
-  const r=inner(index), z=(y:number)=>(r+y)*Math.tan(delta/2);
+  root.name='双极板 · '+holes+' 个轴向贯穿方孔';
+  const r=stages[index].ri, z=(y:number)=>(r+y)*Math.tan(delta/2);
   const sides=new Surface(), wall=new Surface(), lips=new Surface();
   const core='#3e5863', plane='#526b77', bright='#8fa1aa', dark='#1c303a';
   // Two side webs bound the open slots. End faces divided into graphite,
@@ -157,35 +162,36 @@ export function createDetail(index:number, expose=false) {
       const tints=[bright,plane,dark,s>0?'#52afa8':'#839da6',s>0?'#1c4649':'#394954'];
       for(let j=0;j<tints.length;j++) {
         const a=limits[j],b=limits[j+1];
-        sides.quad([x,0,a(0)],[x,240,a(240)],[x,240,b(240)],[x,0,b(0)],tints[j]);
+        sides.quad([x,0,a(0)],[x,width,a(width)],[x,width,b(width)],[x,0,b(0)],tints[j]);
       }
     }
   }
-  // Blind lands and 183 interior ribs leave exactly 184 unobstructed slots.
+  // Outer lands and the 0.25 mm webs leave exactly one 1 mm square every pitch.
   for(let j=0;j<=holes;j++){
-    const a=j===0?0:5+pitch*j-.125, b=j===holes?240:5+pitch*j+.125;
+    const a=j===0?0:5+pitch*j-.125, b=j===holes?width:5+pitch*j+.125;
     for(const x of [0,length]) {
       sides.quad([x,a,-.5],[x,b,-.5],[x,b,.5],[x,a,.5],j===0||j===holes?plane:'#728b95');
     }
   }
-  for(const y of [0,240]) {
+  for(const y of [0,width]) {
     const zz=z(y);
     sides.quad([0,y,-zz],[0,y,zz],[length,y,zz],[length,y,-zz],bright);
   }
-  // In the single-plate view peel the outer skin over channels 25–82.
+  // In the single-plate view peel the outer skin over a middle block of channels.
   // This leaves their floors and 0.25 mm webs in place. In the nine-cell
   // close-up the skins are uncut and every channel is closed on four sides.
-  const y1=5+24*pitch, y2=5+82*pitch;
+  const first=Math.round(holes*.125), last=Math.round(holes*.45);
+  const y1=land+first*pitch, y2=land+last*pitch;
   if(expose){
     for(const y of [y1,y2]){
-      sides.quad([5,y,.5],[41,y,.5],[41,y,z(y)],[5,y,z(y)],bright);
+      sides.quad([5,y,.5],[seal,y,.5],[seal,y,z(y)],[5,y,z(y)],bright);
     }
-    for(const x of [5,41]){
+    for(const x of [land,seal]){
       sides.quad([x,y1,.5],[x,y2,.5],[x,y2,z(y2)],[x,y1,z(y1)],plane);
     }
-    for(let j=24;j<=82;j++){
+    for(let j=first;j<=last;j++){
       const y=5+j*pitch, lo=Math.max(y1,y-.125), hi=Math.min(y2,y+.125);
-      sides.quad([5,lo,.5],[41,lo,.5],[41,hi,.5],[5,hi,.5],'#a9bfca');
+      sides.quad([land,lo,.5],[seal,lo,.5],[seal,hi,.5],[land,hi,.5],'#a9bfca');
     }
   }
   const turns=[0,.12,1.5,5,length-5,length-1.5,length-.12,length];
@@ -196,7 +202,7 @@ export function createDetail(index:number, expose=false) {
       const y=5.125+pitch*i;
       const coords=[[y,-.5],[y+1,-.5],[y+1,.5],[y,.5]];
       for(let j=0;j<4;j++) {
-        if(expose&&k===3&&i>=24&&i<82&&j===2)continue;
+        if(expose&&k===3&&i>=first&&i<last&&j===2)continue;
         const [u,v]=coords[j],[a,b]=coords[(j+1)%4];
         wall.quad([x,u,v],[x,a,b],[xx,a,b],[xx,u,v],colours[k],colours[k+1]);
       }
@@ -214,33 +220,35 @@ export function createDetail(index:number, expose=false) {
           lips.quad([x,a,z(a)],[xx,b,z(b)],[xx,d,z(d)],[x,c,z(c)],color);
         };
         area(0,0,y1,y1,core);
-        area(y2,y2,110,110,bright);
-        area(110,110,115,125,dark);
-        area(115,125,138,148,'#48aba6');
-        area(138,148,141,151,'#2b6c6d');
-        area(235,235,240,240,plane);
+        const membrane=y2+4, reaction=membrane+16;
+        area(y2,y2,membrane-2,membrane-2,bright);
+        area(membrane-2,membrane-2,membrane,membrane+5,dark);
+        area(membrane,membrane+5,reaction-2,reaction+3,'#48aba6');
+        area(reaction-2,reaction+3,reaction,reaction+5,'#2b6c6d');
+        area(width-land,width-land,width,width,plane);
         // Show the reaction-gas grooves facing the MEA, staggered from the
         // cooling-hole cut. They do not communicate with those openings.
         const p=(x:number,y:number,d=0):P=>[x,y,z(y)-d];
-        const line=(x:number)=>141+10*(x-5)/36;
-        let previous=5;
+        const line=(x:number)=>reaction+5*(x-land)/(seal-land);
+        let previous=land;
         for(let n=0;n<12;n++){
-          const a=7+n*2.78,b=a+1.64;
+          const step=(seal-land-2)/12;
+          const a=land+1+(n+.2)*step,b=a+.6*step;
           const u=line(a),v=line(b);
-          const t=232-Math.abs(5.5-n)*.83;
-          lips.quad(p(previous,line(previous)),p(a,u),p(a,235),p(previous,235),core);
+          const t=width-land-2-Math.abs(5.5-n)*.5;
+          lips.quad(p(previous,line(previous)),p(a,u),p(a,width-land),p(previous,width-land),core);
           lips.quad(p(a,u),p(a,u,.105),p(a,t,.105),p(a,t),bright);
           lips.quad(p(a,u,.105),p(b,v,.105),p(b,t,.105),p(a,t,.105),'#233541');
           lips.quad(p(b,v,.105),p(b,v),p(b,t),p(b,t,.105),'#9eb5bc');
           lips.quad(p(a,u),p(a,u,.105),p(b,v,.105),p(b,v),core);
           lips.quad(p(a,t),p(a,t,.105),p(b,t,.105),p(b,t),bright);
-          lips.quad(p(a,t),p(b,t),p(b,235),p(a,235),core);
+          lips.quad(p(a,t),p(b,t),p(b,width-land),p(a,width-land),core);
           previous=b;
         }
-        lips.quad(p(previous,line(previous)),p(41,151),p(41,235),p(previous,235),core);
+        lips.quad(p(previous,line(previous)),p(seal,line(seal)),p(seal,width-land),p(previous,width-land),core);
         continue;
       }
-      lips.quad([x,0,s*z(0)],[xx,0,s*z(0)],[xx,240,s*z(240)],[x,240,s*z(240)],tints[j]);
+      lips.quad([x,0,s*z(0)],[xx,0,s*z(0)],[xx,width,s*z(width)],[x,width,s*z(width)],tints[j]);
     }
   }
   const shellGeo=sides.geometry(), wallGeo=wall.geometry(), lipGeo=lips.geometry();
@@ -268,7 +276,7 @@ export function createDetail(index:number, expose=false) {
     array.add(copies);
   };
   add(shellGeo,shellM,'叠片端面');
-  add(wallGeo,wallM,'184 方孔内壁');
+  add(wallGeo,wallM,holes+' 方孔内壁');
   if(expose)return root;
   // Split the rim by side and close only the two exposed outermost faces.
   for(const s of [-1,1]) {

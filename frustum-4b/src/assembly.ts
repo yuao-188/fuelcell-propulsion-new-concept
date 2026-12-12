@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base,tail,stages,pitch,pack} from './design'
+import {base,tail,stages,pitch,pack,span,pair,starts,length} from './design'
 import {mixerDims,createMixer} from './mixer'
 import {createStack} from './stacks'
 
@@ -64,74 +64,98 @@ function tooling(group:T.Group,half:boolean) {
 export function plenums(i:number,half:boolean,cool:boolean){
  const group=new T.Group(),{steel,deep,trim,mix,gold,core,box,add,wall,arc,seam,rivets}=tooling(group,half)
  const {r,ri,ro}=stages[i], e=mixerDims(i,cool).exit
- const x=pack,end=x+292
- // Outlet of the diffuser turns into a 360-degree radial distribution chamber.
- function bend(r0:number,r1:number){
-  return Array.from({length:29},(_,j):Pt=>{const u=j/28;return[422+(x-422)*u,r0+(r1-r0)*u*u*(3-2*u)]})
+ const x=pack,end=x+span,mid=x+span/2
+ function bend(a:number,b:number,r0:number,r1:number){
+  return Array.from({length:29},(_,j):Pt=>{const u=j/28;return[a+(b-a)*u,r0+(r1-r0)*u*u*(3-2*u)]})
  }
- wall('扩压出口外弯壁',[...bend(r+e,ro+78),[x+152,ro+78],[x+167,ro+75],[x+180,ro+64],[x+186,ro+49]],3,steel)
- wall('扩压出口内弯壁',[...bend(r-e,ro+4),[x+83,ro+4],[x+99,ro+3],[x+106,ro]],-3,deep)
- add('布气腔下游弯角',[[x+186,ro+49],[x+189,ro+52],[x+189,ro],[x+186,ro]],steel)
- box('中间布气腔底板',x+106,x+186,ri-4,ri,mix)
- box('前集气腔外环',x,x+60,ro-3,ro,steel)
- box('后集气腔外环',x+232,end,ro-3,ro,steel)
- box('后集气腔定位圈',x+238,x+245,ro,ro+3,deep)
- seam(x+255,ro);seam(x+284,ro,7);rivets(x+287,ro+3.1)
- for(const t of [x+3,x+87,x+140])seam(t,ro+81,6)
- rivets(x+90,ro+84)
- if(i===0){
-   // One complete annular U-turn. The two concentric skins meet both inlet radii exactly.
+ // Each inlet sits between two cartridges. The end gaps collect the two opposed flows.
+ const outerFeed=i===0
+ for(let j=0;j<4;j++){
+   const a=x+j*pair
+   const bottom=outerFeed?ri-3:ro,top=outerFeed?ri:ro+3
+   box('布气腔封边',a+66,a+108,bottom,top,mix)
+   if(!outerFeed){seam(a+68,top,5);seam(a+101,top,5)}
+ }
+ for(const off of starts){
+   const a=x+off
+   box('短堆内缘密封筒',a,a+length,ri-2,ri,deep)
+   box('短堆外缘箍带',a,a+length,ro,ro+1.5,core)
+   for(const t of [a+2,a+length-7])seam(t,ro+1.5,5)
+ }
+ // The first stage alone routes hot air back under the inlet. It is supplied from outside.
+ if(outerFeed){
+   wall('首级入口外弯壁',[...bend(422,x,r+e,ro+37),[x+183,ro+37],[x+358,ro+29],[x+533,ro+21],[end-80,ro+15],[end-67,ro+7],[end-66,ro+3]],3,steel)
+   wall('首级入口内弯壁',[...bend(422,x,r-e,ro+4),[x+16,ro+4],[x+18,ro+3]],-3,deep)
+   for(let j=1;j<=3;j++)box('集气腔顶盖',x+j*pair-18,x+j*pair+18,ro,ro+3,steel)
+   box('首级后腔顶盖',end-18,end,ro,ro+3,steel)
+   for(const t of [x+3,x+86,x+173])seam(t,ro+40)
+   rivets(x+89,ro+42.5)
+   add('前后热气分流隔板',[[mid-1.5,50],[mid-1.5,ro],[mid+1.5,ro],[mid+1.5,50]],deep)
    arc('一级回流大弯外壁',0,r-56.5,61.5,3,gold)
    arc('一级回流弯道内芯',0,r-56.5,8,2.5,deep)
-   wall('一级自回流内环',[[0,r-118],[x,r-118]],-3,gold)
+   wall('一级自回流内环',[[0,r-118],...bend(x-90,x,r-118,50),[end,50]],-3,gold)
    wall('一级自回流外环',[[0,r-67],[x,r-67]],3,gold)
-   box('一级前端回流口内界',x-3,x,ri,r-118,deep)
-   box('一级前端回流口外界',x-3,x,r-67,ro,deep)
-   box('一级集气腔底板',x,x+60,ri-4,ri,gold)
-   box('封闭内环前端',x-3,x,100,ri,core)
+   box('一级回流前肩',x-3,x,r-64,ro+1,deep)
    for(const t of [68,312])seam(t,r-64,5,gold)
  }else{
-   box('前集气腔隔板',x-3,x,ri-2,ro,deep)
+   // Independent inlet under each stage. No cumulative exhaust is forced down the small bore.
+   wall('布气总管外弯壁',bend(422,x,r+e,ri-3),3,steel)
+   wall('布气总管内弯壁',[...bend(422,x,r-e,50),[end,50]],-3,deep)
+   for(let j=0;j<=4;j++){
+    const a=x+j*pair
+    box('集气腔底板',Math.max(a-18,x),Math.min(a+18,end),ri-3,ri,core)
+   }
+   box('前腔侧壁',x-3,x,ri,ro,deep)
+   box('布气总管端盖',end,end+3,47,ri,deep)
+   // Short aft-facing outlets at each collector, flush lips wholly inside the stator root.
+   const last=i===4?4:2
+   for(let j=0;j<=last;j++){
+     const a=x+j*pair, start=j===0?a-3:a-18
+     const limit=j===4?a+19:j===2&&i!==4?a+6:a+25
+     wall('分级后向排气唇',[[start,ro],[start+2,ro+10],[start+8,ro+18],[start+16,ro+22],[limit,ro+23]],2.5,steel)
+     seam(start+13,ro+21.2,4,trim)
+   }
+   if(i!==4){
+     box('分流隔板',mid-1.5,mid+1.5,ri,ro+3,deep)
+     wall('后组热气收集罩',[[mid+1.5,ro+3],[mid+9,ro+10],[mid+26,ro+16],[mid+171,ro+21],[end-80,ro+32]],3,steel)
+     if(i===3&&cool){
+       wall('四级排气分流唇',[[end-80,ro+32],[end-68,ro+36],[end-59,ro+36]],2.5,gold)
+       wall('四级引射入口隔板',[[end-65,ro+24],[end-46,ro+28],[end,ro+32]],3,steel)
+     }else wall('后组汇流环',[[end-80,ro+32],[end,ro+32]],3,steel)
+     seam(end-17,ro+34,6);seam(end-9,ro+35,6);rivets(end-6,ro+37.5)
+   }
  }
  if(i<4){
-   const next=r+10
-   box('级间热气入口内挡板',end,end+3,ri-2,next-46,deep)
-   box('级间热气入口外挡板',end,end+3,next+5,ro,deep)
-   wall('热气跨接环道内壁',[[end+3,next-46],[pitch,next-46]],-3,gold)
-   wall('热气跨接环道外壁',[[end+3,next+5],[pitch,next+5]],2.5,gold)
-   seam(end+9,next+7.5,5);seam(pitch-12,next+7.5,5)
-   if(i!==3||!cool)box('后集气腔底板',x+232,end,ri-4,ri,deep)
-   else {
-    box('四级调流滑套',x+232,x+276,ri-4,ri,gold)
-    box('四级分流阀唇',x+276,x+281,ri-6,ri-1,trim)
-   }
-   wall('内环排气段',[[end,ri],[end+102,ri],[pitch+320,ri+10],[pitch+x,ri+10]],-4,core)
+   const next=stages[i+1].r
+   const inner=outerFeed?50:ro,outer=outerFeed?ri:ro+32
+   if(outerFeed)box('首级后腔侧壁',end,end+3,ri,ro+3,deep)
+   else box('热气后腔端板',end,end+3,ri,ro,deep)
+   const a=outerFeed?end+3:end
+   wall('级间热气跨接内环',[[outerFeed?end:end+3,inner],...bend(end+6,pitch,inner,next-46)],-3,gold)
+   wall('级间热气跨接外环',[[a,outer],...bend(end+6,pitch,outer,next+5)],2.5,gold)
+   seam(pitch-8,next+7.5,5,trim)
  }else{
-   box('末级集气背板',end,end+4,ri,ro,steel)
-   wall('内环尾喷口',[[end,ri],[end+46,ri],[end+184,ri-16],[end+244,ri-18]],-4,core)
-   for(const a of [18,31])seam(end+a,ri,5,trim)
-   seam(end+236,ri-17.6,6,trim)
+   box('末级后腔侧壁',end,end+3,ri,ro,steel)
+   wall('末级背面收口',[[end+3,ro-12],[end+16,ro-16],[end+46,ro-42],[end+97,ro-129],[end+139,49],[end+156,42]],-3,core)
+   seam(end+4,ro-13,4);seam(end+145,45,5,trim)
  }
- for(const q of [60,186]) box('短堆内径密封筒',x+q,x+q+46,ri-4,ri,core)
  return group
 }
 export function pipes(half:boolean){
  const g=new T.Group()
  const {box,add,wall,seam,deep,trim}=tooling(g,half)
  const blue=skin('#1376b2',.45),green=skin('#189467',.38),light=skin('#65bda3',.35)
- const s=base+pack
- box('独立反应空气主管',740,tail+190,14,18,blue)
+ box('独立反应空气主管',740,tail+125,14,18,blue)
  for(const dir of [-1,1]){
-   const p=new T.Mesh(new T.CylinderGeometry(5,5,tail+158-820,18),dir===1?green:light)
-   p.name=dir===1?'供氢管':'回氢管';p.rotation.z=Math.PI/2;p.position.set((tail+158+820)/2,dir*47,-6);g.add(p)
+   const p=new T.Mesh(new T.CylinderGeometry(4,4,tail+116-820,18),dir===1?green:light)
+   p.name=dir===1?'供氢管':'回氢管';p.rotation.z=Math.PI/2;p.position.set((tail+116+820)/2,dir*29,-6);g.add(p)
  }
- wall('中心管隔离筒',[[760,22],[790,37],[830,68],[893,91],[950,100],[tail+146,100],[tail+210,91],[tail+288,32]],-3,deep)
+ wall('中心管隔离筒',[[760,22],[790,33],[810,39],[tail+156,39],[tail+192,22]],-3,deep)
  for(const st of stages){
-   seam(st.x+pack+119,100,7,trim);seam(st.x+pack+168,100,7,trim)
-   box('管系导向架',st.x+pack+140,st.x+pack+147,18,97,deep)
+   for(const off of [26,span-42])seam(st.x+pack+off,39,6,trim)
  }
- add('尾锥端环',[[tail+285,31],[tail+288,32],[tail+314,12],[tail+322,1],[tail+285,1]],trim)
- box('反应气接头',s-244,s-228,18,20,trim)
+ add('尾锥端环',[[tail+156,39],[tail+156,42],[tail+195,24],[tail+215,8],[tail+218,.3],[tail+192,.3],[tail+192,22]],trim)
+ box('反应气接头',776,790,18,20,trim)
  return g
 }
 export function buildModule(i:number,half:boolean,cool:boolean){
@@ -141,14 +165,6 @@ export function buildModule(i:number,half:boolean,cool:boolean){
  const hood=plenums(i,half,cool);g.add(stack,mixer,hood)
  g.name=stages[i].name+'掺混与换热段'
  return {g,stack,mixer,hood}
-}
-export function envelope(half:boolean){
- const g=new T.Group(),{wall,seam,trim}=tooling(g,half)
- const skin=new T.MeshStandardMaterial({color:'#90b8c4',metalness:.23,roughness:.35,transparent:true,opacity:.21,depthWrite:false,side:T.DoubleSide})
- const lead=Array.from({length:25},(_,i):Pt=>{const t=i/24;return[380+600*t,604.875+75.125*t*t*(3-2*t)]})
- wall('外涵参考罩',[...lead,[tail+98,680]],4,skin)
- for(let i=0;i<=4;i++)seam(stages[i].x+pack+120,684,8,trim)
- seam(tail+90,684,8,trim);return g
 }
 
 

@@ -35,4 +35,7 @@
 @keyframes b4-advect {from {stroke-dashoffset:0} to {stroke-dashoffset:-28}}
 .b4-flow[data-playing=no] .b4-current {animation-play-state:paused}
 .b4-flow[data-playing=no] g{transition:none}
+@media (max-width:650px) {
+  .app:not(.cinema) .stage:has(> .b4-flow){min-height:470px}
+}
 

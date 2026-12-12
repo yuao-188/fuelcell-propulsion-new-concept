@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {stages} from './design'
 
 const PI = Math.PI, COUNT = 48;
 const coldCm2 = [118.6, 120, 121.3, 122.6, 123.8];
@@ -19,7 +20,7 @@ function lobe(theta:number) {
 }
 
 export function mixerDims(i:number,cool:boolean) {
-  const R=465+i*10;
+  const R=stages[i].r;
   const cold=i===4&&cool?157.9:coldCm2[i];
   const hot=i===4&&cool?344.0:hotCm2[i];
   const halfGap=(cold+hot)*100/(4*PI*R);
@@ -27,7 +28,7 @@ export function mixerDims(i:number,cool:boolean) {
   const amp=Math.min(.73*cold,.31*hot)*100/(2*PI*R);
   // Area is proportional to mean r², not the square of mean r.
   const split=Math.sqrt(minR*minR+hot*100/PI-amp*amp*waveVariance);
-  const exit=.9*(1000+20*i)*80/(4*R);
+  const exit=35;
   return {R,cold,hot,halfGap,minR,maxR,split,amp,exit,lobes:COUNT};
 }
 type Dimensions=ReturnType<typeof mixerDims>;
@@ -175,8 +176,8 @@ export function createMixer(i:number,half:boolean,cool:boolean,part:Part='whole'
   }
   add('收敛喷嘴与扩压外壁',jacket,metal('#b0c1cb',.69,.29));
   add('热气环道内壁',liner,metal('#547886',.65,.36));
-  add('外涵环缝气动面',coldSide,metal('#82a7b9',.58,.36));
-  add('内涵气动面',hotSide,metal('#adc3c7',.50,.35));
+  add('新风环缝气动面',coldSide,metal('#82a7b9',.58,.36));
+  add('热端气动面',hotSide,metal('#adc3c7',.50,.35));
   add('引射器壁厚剖口',lands,metal('#e2eef1',.35,.31));
   add('环形搭接压边',trim,metal('#d7dee1',.78,.23));
   add('扩压段环形接缝',seals,metal('#2e4757',.38,.48));

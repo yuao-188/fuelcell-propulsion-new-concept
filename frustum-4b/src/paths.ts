@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {palette,stages,pack,base,pitch,tail,State} from './design'
+import {palette,stages,pack,base,pitch,tail,pair,span,State} from './design'
 import {mixerProfile} from './mixer'
 type Pt=[number,number]
 type Tint=keyof typeof palette
@@ -13,10 +13,11 @@ export function paths(s:State) {
    const curve=new T.CatmullRomCurve3(p.map(([x,y])=>new T.Vector3(x,y,.9)),false,'centripetal')
    tracks.push({curve,tint,weight,points:curve.getPoints(Math.max(24,p.length*5)),path:new Path2D(),xy:[],dist:[]})
  }
- if(overview)for(const k of [-1,1]){
-   const end=stages[4].x-100
-   if(s.mode==='flow'&&s.step===1)continue
-   add([[340,k*534],[base,k*554],[base+340,k*640],[base+687,k*650],[end,k*650]],'cold',2,1)
+ const simple=overview&&!(s.mode==='flow'&&s.step===1)
+ if(overview&&s.step===0)for(const sign of [-1,1]){
+   for(const y of [388,548]){
+     add([[390,y*sign],[base,y*sign],[tail+108,y*sign],[tail+337,y*sign]],'thrust',0,1.17)
+   }
  }
  for(const [i,q] of stages.entries()){
    if((sector||ring||s.mode==='stack'||s.mode==='ejector')&&s.idx!==i)continue
@@ -28,9 +29,11 @@ export function paths(s:State) {
    for(const sign of signs){
     const M=sector||ring?0:q.x
     const part=(points:Pt[],tone:Tint,a=step,w=1)=>add(points.map(([x,y])=>[x+M,sign*y]),tone,a,w)
-    const r=q.r,t=q.ro,b=q.ri,x=pack
+    const r=q.r,t=q.ro,b=q.ri,x=pack,end=x+span,mid=x+span/2,h=b+65,first=i===0
+    const feed=first?t+16:(b+50)*.5
     if(s.mode==='ejector'&&s.lens==='assembly'){
-       part([[-225,t-130],[-146,t-130],[-117,t-130],[-115,r-54],[-102,r-25],[-83,r-20.5],[0,r-20.5]],'hot')
+       const y=i===1?83:t+14
+       part([[-187,y],[-104,y],[-94,y],[-75,y+(r-20.5-y)*.18],[-50,(r-20.5+y)/2],[-22,r-20.5+(y-r+20.5)*.15],[0,r-20.5]],'hot')
     }
     if(!focus){
       const cold:Pt[]=[],warm:Pt[]=[]
@@ -39,36 +42,47 @@ export function paths(s:State) {
         cold.push([10*j,(v.outer+v.divider)*.5]);warm.push([10*j,(v.inner+v.divider)*.5])
       }
       if(!sector&&!ring){
-        if(i===0)cold.unshift([-240,534],[-130,528],[-50,r+33])
-        else cold.unshift([-100,650],[-62,622],[-42,r+64],[-21,r+30])
+        if(first)cold.unshift([-300,312],[-157,291],[-67,r+40],[-30,r+28])
+        else cold.unshift([-325,335],[-175,330],[-97,t+58],[-66,t+43],[-27,r+34],[-11,r+25])
       }
       cold.push([127,r+5],[164,r]);warm.push([127,r-3],[164,r])
       part(cold,'cold');part(warm,'hot')
       part([[164,r],[200,r],[315,r],[422,r]],'mix')
       if(sector||ring)continue
-      part([[422,r],[442,r+15],[471,r+59],[490,r+76],[590,t+41],[622,t+35],[x+146,t-2],[x+146,t-120]],'mix')
-    }else part([[x+146,t+68],[x+146,t-120]],'mix')
-    for(const side of [-1,1]){
-      const f=x+146,exit=side<0?x+29:x+263
-      const hotY=t-120
-      part([[f,hotY],[f+side*39,hotY],[f+side*62,hotY]],'mix')
-      part([[f+side*62,hotY],[f+side*86,hotY],[exit,hotY]],'hot')
-      if(focus){part([[exit,hotY],[exit,b+6]],'hot');continue}
-      if(side<0&&i===0){
-        const p:Pt[]=[[exit,hotY],[x,r-92.5],[x-100,r-92.5],[100,r-92.5],[0,r-92.5]]
-        for(let k=1;k<=24;k++)p.push([-36*Math.sin(k*Math.PI/24),r-56.5-36*Math.cos(k*Math.PI/24)])
-        part(p,'hot',1)
-      }else if(side>0&&i<4){
-        part([[exit,hotY],[exit,t-86],[exit+3,t-62],[x+292,t-45.5],[pitch,r-10.5]],'hot',s.mode==='return'||s.mode==='flow'&&s.step===1?1:2)
+      const trace:Pt[]=[[422,r]]
+      for(let k=1;k<=8;k++){const u=k/8;trace.push([422+(x-422)*u,r+(feed-r)*u*u*(3-2*u)])}
+      part([...trace,[x+87,feed],[x+261,feed],[x+435,feed],[x+609,first?feed-6:feed]],'mix')
+    }
+    for(let j=0;j<4;j++){
+      const f=x+pair*j+87
+      if(simple&&s.step===0&&j%2===0)continue
+      part([[f,j===3&&first?feed-6:feed],[f,first?t:b],[f,h]],'mix')
+      for(const dir of [-1,1]){
+        const front=j<2,center=(j===1&&dir>0||j===2&&dir<0)
+        const ex=f+dir*(center||j===0&&dir<0||j===3&&dir>0?78:87)
+        const y=first?82:t+10
+        part([[f,h],[f+dir*28,h],[f+dir*45,h]],'mix')
+        part([[f+dir*45,h],[f+dir*66,h],[ex,h],[ex,first?b:t],[ex,y]],!first&&(front||i===4)&&s.mode==='flow'&&s.step===3?'exhaust':'hot',!first&&(front||i===4)&&s.mode==='flow'&&s.step===3?3:step)
+        if(!first&&(front||i===4)){
+          const dest=ex+225
+          if((!simple||s.step===3||dir>0)&&!(j%2===1&&dir===-1))part([[ex,y],[ex+13,t+13],[ex+42,t+19],[ex+100,t+46],[ex+175,t+67],[dest,t+77]],'exhaust',3)
+        }
       }
-      if(i>0&&(side<0||i===4||(i===3&&s.cool))){
-       const bx=side<0?exit:i===3?x+284:exit
-       part([[exit,hotY],[bx,b+60],[bx,b-6],[bx+9,207],[bx+34,191],[bx+64,191]],'exhaust',3,i===3&&side>0?.75:1)
-      }
+    }
+    if(first){
+       const p:Pt[]=[[mid-9,82],[x+pair,82],[x,82],[x-32,96],[x-85,r-92.5],[100,r-92.5],[0,r-92.5]]
+       for(let k=1;k<=24;k++)p.push([-36*Math.sin(k*Math.PI/24),r-56.5-36*Math.cos(k*Math.PI/24)])
+       part(p,'hot',1)
+    }
+    if(i<4){
+       const n=stages[i+1].r-20.5,y=first?82:t+14
+       const p:Pt[]=first?[[mid+9,82],[end-pair,82],[end,82]]:[[mid+9,t+8],[mid+30,t+9],[end-pair,t+10],[end,t+14]]
+       for(let k=0;k<=12;k++){const u=k/12;p.push([end+6+(pitch-end-6)*u,y+(n-y)*u*u*(3-2*u)])}
+       part(p,'hot',s.mode==='return'||s.mode==='flow'&&s.step===1?1:2)
+       if(i===3&&s.cool)part([[end-112,y],[end-85,t+21],[end-63,t+30],[end-26,t+45],[end+72,t+76]],'exhaust',3,.8)
     }
    }
  }
- if(s.mode==='overview'||s.mode==='flow')for(const m of [-1,1])add([[base+pitch+pack+93,m*191],[tail+55,m*191],[tail+272,m*191]],'exhaust',3,1.24)
  const tmp=new T.Vector3()
  let refs:{x:number,y:number}[]=[]
  const back=s.mode==='return'||s.mode==='flow'&&s.step===1
@@ -76,7 +90,7 @@ export function paths(s:State) {
    camera.updateMatrixWorld()
    const r=stages[s.idx].r
    const markers=sector?[[0,r+66],[100,r+66],[190,r+66],[422,r+66]]:back?
-      [[base+240,r-92.5],[base+312,r],[base-70,500],[base+593,540]]:[]
+      [[base+180,r-92.5],[base+290,r],[base-75,r+40],[base+pack+257,stages[0].ro+16]]:[]
    refs=markers.map(([x,y])=>{tmp.set(x,y,0).project(camera);return {x:(1+tmp.x)*w/2,y:(1-tmp.y)*h/2}})
    for(const tr of tracks){
     tr.xy=tr.points.map(p=>{tmp.copy(p).project(camera);return new T.Vector3((1+tmp.x)*w/2,(1-tmp.y)*h/2,0)})
@@ -102,9 +116,9 @@ export function paths(s:State) {
             }
          }
        }
-     }else if(back && refs[3].x-refs[2].x>w*.50){
+     }else if(back && refs[3].x-refs[2].x>w*.38){
        for(const [i,{x,y}] of refs.entries()){
-          const text=['热气折返 · 60 ℃','掺混 · 23.7 ℃','新风 · −12.6 ℃','中间布气'][i],c=[palette.hot,palette.mix,palette.cold,palette.mix][i]
+          const text=['热气折返 · 60 ℃','掺混 · 23.7 ℃','新风 · −12.6 ℃','并联布气'][i],c=[palette.hot,palette.mix,palette.cold,palette.mix][i]
           const wide=ctx.measureText(text).width+18,top=i===0?y+53:i===3?y-72:y-58
           if(i===3 && (y-top<55||Math.abs(x-refs[1].x)<155))continue
           if(x<wide/2+6||x>w-wide/2-6||top<80||top>h-85)continue
@@ -125,7 +139,7 @@ export function paths(s:State) {
      const n=Math.max(1,Math.round(L/(overview?86:95)))
      let at=1
      const size=Math.min(L*.40,overview?8.4:11)
-     if(L<(overview?25:15))continue
+     if(L<(overview?21:15))continue
      for(let j=0;j<n;j++){
        const pos=(j+(time*(overview?43:66)*n/L+.51)%1)*L/n
        while(at<tr.xy.length-1&&tr.dist[at]<pos)at++

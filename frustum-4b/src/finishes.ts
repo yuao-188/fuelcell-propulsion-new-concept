@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {tail} from './design';
 import { createEngineeringMaterials } from './materials';
 
 function surface(mesh:THREE.Mesh, material:THREE.MeshStandardMaterial) {
@@ -66,7 +67,7 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000,7000),
     new THREE.ShadowMaterial({color:'#344656', opacity:.19,depthWrite:false}));
   floor.rotation.x = -Math.PI/2;
-  floor.position.set(2480,-692,0);
+  floor.position.set(tail/2,-641,0);
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -82,7 +83,7 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
   ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
   const contactMap=new THREE.CanvasTexture(shadeCanvas);
   contactMap.colorSpace=THREE.SRGBColorSpace;
-  const contact=new THREE.Mesh(new THREE.PlaneGeometry(5200,1150),
+  const contact=new THREE.Mesh(new THREE.PlaneGeometry(tail+320,800),
     new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false,toneMapped:false}));
   contact.rotation.x=-Math.PI/2;contact.position.copy(floor.position);
   contact.visible=false;scene.add(contact);
