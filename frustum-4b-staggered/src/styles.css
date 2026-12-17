@@ -12,7 +12,7 @@ h1,h2,h3,p,dl,dd{margin:0}
 h1{font-size:clamp(22px,1.85vw,32px);letter-spacing:.01em;line-height:1.3;font-weight:680;color:#193744}
 .mark{font:600 14px/1 "Segoe UI",sans-serif;letter-spacing:.07em;background:var(--pale);color:#14675f;border:1px solid #cde4df;padding:6px 9px;border-radius:7px;margin-left:-3px}
 .head-meta{gap:11px;margin-left:auto;font-size:14px;color:var(--muted)}
-.head-meta i,.player b{width:1px;background:#cadbdc;height:15px}.indicator{background:#30928b;width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.player b{width:1px;background:#cadbdc;height:15px}.indicator{background:#30928b;width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .about{color:var(--muted);border:1px solid #d5e2e5;background:#fff;padding:9px 14px;font-size:14px;margin-left:12px}
 nav{gap:clamp(22px,3.45vw,70px);border-bottom:1px solid #d3e1e4;margin-bottom:18px;overflow:auto;scrollbar-width:none;flex-shrink:0}
 nav a{position:relative;color:var(--muted);padding:12px 4px 16px;font-size:clamp(15px,1.12vw,19px);gap:10px;white-space:nowrap}
@@ -69,5 +69,22 @@ nav{gap:clamp(14px,2.1vw,40px)}
 .service-title h3{margin:0}.service-title button,.services button{color:var(--green);font-size:13px}
 .services>div{min-height:34px}.services i{background:var(--line);width:20px;height:5px;border-radius:4px}
 .services label{flex:1}.services input{accent-color:var(--line)}
-.ref-stack{margin-top:10px}.check button{font-size:14px;color:var(--green);margin-top:7px;padding-left:0}
+.ref-stack{margin-top:10px}
 @media(max-width:1280px){nav a{font-size:14px;gap:5px}nav{gap:15px}}
+.pack-controls .service-title{margin-bottom:6px}
+.pack-table>div{display:grid;grid-template-columns:1fr 54px 54px;align-items:center;min-height:33px;color:#3d5966;font-size:14px}
+.pack-table .pack-columns{min-height:22px;text-align:center;font-size:13px;font-weight:600;color:var(--muted)}
+.pack-table>div label{height:100%;justify-content:center;border-radius:6px}
+.pack-table>div label:hover,.pack-shell button:hover{background:#eff7f5}
+.pack-return{margin-top:10px}
+.pack-shell{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.pack-shell button{color:var(--green);border:1px solid var(--edge);font-size:13px;padding:6px 12px}
+.pack-shell button[aria-pressed=true]{border-color:#97c1b9;background:var(--pale);font-weight:600}
+.pack-gases{border-top:1px solid var(--edge);padding-top:16px;margin-top:16px}
+.pack-gases h3{margin-bottom:6px}
+@media(max-height:780px) and (min-width:961px){
+ .pack-controls{padding:10px 0}
+ .pack-gases{padding-top:12px;margin-top:12px}
+ .pack-table>div,.pack-gases>div{min-height:30px}
+ .pack-controls button{padding-block:5px}
+}

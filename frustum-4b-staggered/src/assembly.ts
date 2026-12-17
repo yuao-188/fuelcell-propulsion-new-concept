@@ -94,12 +94,15 @@ function valve(g:T.Group,half:boolean,x:number,lo:number,hi:number,short:boolean
  add(name+'止回阀片',[[x-2,lo+2],[x-2,lo+3.2],[x-12,lo+6.3],[x-14,lo+6.3],[x-14,lo+5.35]],tint)
  add(name+'外圈止回阀片',[[x,hi-1],[x,hi-2],[x-12,hi-4],[x-12,hi-3]],tint)
 }
-export function pipes(half:boolean,isolated=false){
+export function pipes(half:boolean,extent:'full'|'tail'|'pair'='full'){
+ const pair=extent==='pair'
  const g=new T.Group(),{deep,trim,core,box,add,wall,arc,seam}=tooling(g,half)
  const bronze=goldBrown()
+ if(!pair){
  wall('中央管系隔离筒尾缘',[[2026,39],[2040,39],[2073,33],[2116,25],[2150,22]],-2.1,deep)
  add('中央管系尾盖',[[2147,0],[2147,20],[2150,22],[2150,0]],trim)
- if(isolated){
+ }
+ if(extent==='tail'){
     box('中央隔离筒近段',1610,2026,36.9,41,core)
     box('回流环道近段',1610,2004,56,59,core)
     box('阴极进气总管末段',1610,1922,14,18,skin('#127ac2',.36))
@@ -111,8 +114,10 @@ export function pipes(half:boolean,isolated=false){
     }
  }else{
  wall('中央管系隔离筒前缘',[[710,34],[720,39],[740,39]],-2.1,deep)
- g.add(sleeve(740,2026,36.9,41,[...ports,...exits],half,core,'中央管廊与长回流内壁'))
- g.add(sleeve(819,2004,56,59,[...ports,...exits],half,core,'长回流与顺流汇气隔壁'))
+ const tapsInRange=pair?ports.filter(p=>p.level<2):[...ports,...exits]
+ const limit=stages[1].x+span+36
+ g.add(sleeve(740,pair?limit:2026,36.9,41,tapsInRange,half,core,'中央管廊与长回流内壁'))
+ g.add(sleeve(819,pair?limit:2004,56,59,tapsInRange,half,core,'长回流与顺流汇气隔壁'))
  // Both return paths meet ahead of the divider in the open annular bend.
  add('双回流环隙分隔鼻锥',[...smooth(774,819,49.5,56),...smooth(774,819,52.5,59).reverse(),[773,52.13],[772.5,51],[773,49.87]],core)
  // The first intake turns the two upstream streams through 180 degrees.
@@ -120,20 +125,21 @@ export function pipes(half:boolean,isolated=false){
  arc('回弯导流内芯',740,108.5,17.7,1.8,deep)
  box('一级吸气隔板延伸段',740,762,126.2,128,deep)
  wall('短回流外导壁',smooth(740,900,89,89.6),1.8,deep)
- for(const st of stages){
+ for(const st of pair?stages.slice(0,2):stages){
    const taps=sockets.map(p=>({...p,x:st.x+p.x})).sort((a,b)=>a.x-b.x)
    g.add(sleeve(st.x,st.x+80,st.ri-2,st.ri,taps,half,core,st.name+'四路独立穿舱密封套',.15))
  }
  box('一级回流封隔环',1000,1002,59,144,deep)
  add('前后集气分流唇',[[1000,130],[994,135],[986,140],[1000,144]],trim)
- for(const j of [1,2,3]){
+ if(!pair)for(const j of [1,2,3]){
   const end=stages[j].x+80,rr=stages[j+1].r-44
   add('级间内侧排气分流唇',[[end+6,rr+4],[end+14,rr-1],[end+22,rr-1.8],[end+22,rr],[end+16,rr+.35]],trim)
  }
  valve(g,half,863,59,89.05,true)
  valve(g,half,842,41,56,false)
- for(const v of [1032,1272,1512,1752])seam(v,59,5,trim)
+ for(const v of pair?[1032]:[1032,1272,1512,1752])seam(v,59,5,trim)
  }
+ if(pair)return g
  // Continuously bounded return bend, free tail flow passes over the outside.
  const turn=Array.from({length:35},(_,i):Pt=>[2026+18.5*Math.sin(Math.PI*i/34),59.5-18.5*Math.cos(Math.PI*i/34)])
  const back=Array.from({length:35},(_,i):Pt=>[2026+20.5*Math.sin(Math.PI*i/34),59.5-20.5*Math.cos(Math.PI*i/34)])
@@ -145,7 +151,9 @@ export function pipes(half:boolean,isolated=false){
 export function buildModule(i:number,half:boolean,cool:boolean){
  const g=new T.Group(),stack=createStack(i,half),mixer=createMixer(i,half,cool,'whole'),hood=intake(i,half)
  stack.position.x=pack
- g.add(stack,mixer,hood)
+ // Keep the jacket, mixing duct and corrugated divider independently selectable.
+ const skin=mixer.getObjectByName('整流外皮')!,foil=mixer.getObjectByName('波瓣隔板总成')!
+ g.add(stack,mixer,hood,skin,foil)
  g.name=stages[i].name+'锥环与引射器'
- return {g,stack,mixer,hood,skin:mixer.getObjectByName('整流外皮')}
+ return {g,stack,mixer,hood,skin,foil}
 }

@@ -20,11 +20,14 @@ export const stages=labels.map((name,i)=>{
 export const net=cold.reduce((a,b)=>a+b,0)
 export const collection=stages.slice(1).reduce((a,b)=>a+b.vent,0)
 export const gross=stages.reduce((s,g)=>s+g.power,0)
-export type Mode='overview'|'stack'|'return'|'ejector'|'cell'|'flow'|'gas'|'pickup'
-export type Lens='assembly'|'sector'|'lobes'|'ring'|'plate'|'holes'|'anode'|'cathode'|'bare'|'near'|'aft'|'boost'|'heat'|'connections'|'separator'|'diagram'
+export type Mode='overview'|'pair'|'return'|'ejector'|'single'|'flow'|'gas'|'pickup'
+export type Lens='assembly'|'sector'|'lobes'|'ring'|'near'|'aft'|'heat'|'connections'|'separator'|'diagram'
 export type Pose='iso'|'side'|'end'
 export type Layers={nacelle:boolean,compressorCase:boolean,casing:boolean,mix:boolean,cells:boolean,pipes:boolean,lines:boolean}
-export type State={radius:number,offset:number,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,cool:boolean,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
+export const packLayers={body:'锥环电堆',fairing:'进气罩与蒙皮',foil:'波瓣隔板',duct:'混合筒与扩压段'}
+export type PackLayers=Record<keyof typeof packLayers,boolean>
+export const visiblePack:PackLayers={body:true,fairing:true,foil:true,duct:true}
+export type State={packs:PackLayers[],transparent:boolean,radius:number,offset:number,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,cool:boolean,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
 export const palette={cold:'#117ae0',hot:'#df671d',mix:'#018e7e',exhaust:'#7957bb',thrust:'#158ba6',long:'#d6344a'}
 export const layerNames:Record<keyof Layers,string>={nacelle:'前端短涵道',compressorCase:'压气机锥壳',casing:'进气唇口与整流外皮',mix:'波瓣引射器',cells:'锥环电堆',pipes:'回流隔壁与导流内筒',lines:'反应气管路与预热器'}
 export const defaults:Layers={nacelle:true,compressorCase:true,casing:true,mix:true,cells:true,pipes:true,lines:true}

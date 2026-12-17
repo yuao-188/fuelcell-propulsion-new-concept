@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {headers,nozzleR} from './headers'
-import {stages} from './design'
+import {stages,span} from './design'
 import {sleeve,point as P,ports,exits,rails,rad} from './penetrations'
 
 export const lineColors=[...headers.map(t=>t.color),'#7851bf','#51749e']
@@ -13,7 +13,7 @@ const cylAxis=(p:T.Vector3,v:T.Vector3,d:number)=>p.clone().addScaledVector(v,d)
 type V=T.Vector3
 // Keep full passages and the isolated system on the same station table.
 // Batch by medium to keep orbiting and individual circuit visibility inexpensive.
-export function circuit(half:boolean,only=-1){
+export function circuit(half:boolean,only=-1,last=only){
  const root=new T.Group(), parts=Array.from({length:6},(_,i)=>{const m=new T.Group();m.name=lineNames[i];root.add(m);return m})
  const batches=new Map<string,T.BufferGeometry[]>()
  let id=0
@@ -45,22 +45,35 @@ export function circuit(half:boolean,only=-1){
  const arc=(x:number,r:number,a:number,b:number,d:number,c:string,N=24)=>line(Array.from({length:N+1},(_,j)=>P(x,r,a+(b-a)*j/N)),d,c,false,14)
  const mat=(color:string,metal=.38)=>new T.MeshStandardMaterial({color,metalness:metal,roughness:.3,side:T.DoubleSide})
  const shade=mat(lineColors[0])
- const local=only>=0,focus=stages[only]
- const left=local?focus.x-36:740,right=local?focus.x+116:1922
- parts[0].add(sleeve(left,right,14,18,ports.filter(v=>v.service===0&&(!local||v.level===only)).map(p=>({...p,h:rails[0].bore})),half,shade,'独立阴极供气腔'))
+ const local=only>=0
+ const includes=(i:number)=>!local||(i>=only&&i<=last)
+ const left=local?stages[only].x-36:740,right=local?stages[last].x+span+36:1922
+ // The two-stage view includes the first inlet. Only the central air
+ // passage reaches its leading edge; the three service lines start later.
+ const airStart=only===0&&last===1?740:left
+ const taps=(k:number)=>ports.filter(v=>v.service===k&&includes(v.level)).map(p=>({...p,h:rails[k].bore}))
+ parts[0].add(sleeve(airStart,right,14,18,taps(0),half,shade,'独立阴极供气腔'))
  if(!local)shaft(1922,1926,0,0,18,deep,36,15)
  for(const [k,t] of rails.entries()){
    id=k
    const color=lineColors[k],{theta:a,r,size}=t
    const from=local?left:stages[0].x+t.dx
    if(k){
-     const until=local?right:exits.find(e=>e.service===k)!.x
-     shaft(from,until,r,a,size,color,22)
-     if(!local)shaft(from-3,from,r,a,size*.76,steel,18,size)
+     if(local){
+       // One open-ended manifold per service, with one socket for each
+       // selected stage. Keep the drill away from the angular seam.
+       const barrel=sleeve(left,right,size-.65,size,taps(k).map(p=>({...p,a:180})),false,mat(color,.32),lineNames[k]+'总管')
+       barrel.rotation.x=(180-a)*rad
+       barrel.position.copy(P(0,r,a))
+       parts[k].add(barrel)
+     }else{
+       shaft(from,exits.find(e=>e.service===k)!.x,r,a,size,color,22)
+       shaft(from-3,from,r,a,size*.76,steel,18,size)
+     }
      for(const x of local?[left+7,right-7]:[from+12,1095,1335,1575,1815,1930])ferrule(P(x,r,a),X,size,1.24)
    }
    for(const [i,s] of stages.entries()){
-     if(local&&i!==only)continue
+     if(!includes(i))continue
      const x=s.x+t.dx, rootR=s.ri-t.dx*.15, rr=rootR-8
      const ra=k?r:16.7
      stem(x,a,ra,rr,t.bore,color)

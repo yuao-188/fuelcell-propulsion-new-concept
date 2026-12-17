@@ -162,9 +162,12 @@ export function createMixer(i:number,half:boolean,cool=false,part:Part='whole'){
     skin(tip,inlet.slice(-3),skinR,n,flip)
   }
   edge(land,inlet,low,high,n,true)
-  add('波瓣隔板 · 24 瓣',foil,metal('#c4945b',.70,.29))
-  add('波瓣尾缘 · 16 mm 峰谷差',tip,metal('#f5cd86',.61,.27))
-  add('波瓣剖口',land,metal('#f9daa4',.50,.29))
+  const vane=new THREE.Group()
+  vane.name='波瓣隔板总成'
+  group.add(vane)
+  add('波瓣隔板 · 24 瓣',foil,metal('#c4945b',.70,.29),vane)
+  add('波瓣尾缘 · 16 mm 峰谷差',tip,metal('#f5cd86',.61,.27),vane)
+  add('波瓣剖口',land,metal('#f9daa4',.50,.29),vane)
   if(part==='lobes')return group
 
   const outer:Rim=(x,w)=>profile(d,x,w).outer
