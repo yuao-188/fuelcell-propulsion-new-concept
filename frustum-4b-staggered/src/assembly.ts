@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {tail,stages,pack,span} from './design'
 import {createMixer} from './mixer'
-import {createBridge} from './bridge'
 import {sleeve,ports,exits,rails} from './penetrations'
 import {sockets} from './headers'
 import {createStack} from './stacks'
@@ -114,10 +113,7 @@ export function pipes(half:boolean,isolated=false){
  wall('中央管系隔离筒前缘',[[710,34],[720,39],[740,39]],-2.1,deep)
  g.add(sleeve(740,2026,36.9,41,[...ports,...exits],half,core,'中央管廊与长回流内壁'))
  g.add(sleeve(819,2004,56,59,[...ports,...exits],half,core,'长回流与顺流汇气隔壁'))
- g.add(createBridge(half))
- // Stagger the continuous lips. Short return enters the overlap from +X,
- // passes above the recessed divider and joins the long stream at its nose.
- add('回弯内侧弧形导唇',[...smooth(747,780,56,64),[781,64.45],[781.6,65.5],[781,66.55],...smooth(747,780,59,67).reverse()],deep)
+ // Both return paths meet ahead of the divider in the open annular bend.
  add('双回流环隙分隔鼻锥',[...smooth(774,819,49.5,56),...smooth(774,819,52.5,59).reverse(),[773,52.13],[772.5,51],[773,49.87]],core)
  // The first intake turns the two upstream streams through 180 degrees.
  arc('一级双回流前端环形回弯',740,108.5,67.5,2,bronze)
