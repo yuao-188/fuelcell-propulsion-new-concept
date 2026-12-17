@@ -37,8 +37,16 @@ function linear(A:number[][],b:number[]){
  }
  return c.map(row=>row[n])
 }
-export function operatingPoint(speed=100, shaft=assumptions.shaft, extra=0){
+export const pickupArea=(r:number)=>Math.PI*(r*r-59**2)*1e-6
+// One entrance velocity head, relative to the reference R74 lip.
+// Keep the other bend, valve and distributed losses at the reference fit.
+export function openingLoss(r:number){
+ const q=(R:number)=>sq(long/(.85*pickupArea(R)))/(2*rhoHot)
+ return returnLoss[1]+q(r)-q(74)
+}
+export function operatingPoint(speed=100, shaft=assumptions.shaft, extra=0,radius=74){
  const a=assumptions
+ const branchLoss=openingLoss(radius)+extra
  const fanAir=rhoAir*sweep*speed
  const ram=ambient*(Math.pow(1+speed**2/(2*cp*249.15),3.5)-1)
  const fanHead=shaft*a.fanEfficiency*rhoAir/fanAir
@@ -49,7 +57,7 @@ export function operatingPoint(speed=100, shaft=assumptions.shaft, extra=0){
  function evaluate(p:number[]){
   const po=p.slice(5,10),tail=p[10],header=p[11]
   const sr=short*root((po[0]-header-a.check)/returnLoss[0])
-  const lr=long*root((tail-header-a.check)/(returnLoss[1]+extra))
+  const lr=long*root((tail-header-a.check)/branchLoss)
   const ex=a.tailArea*root(2*rhoHot*tail)
   const rows=stages.map((s,i)=>{
     const ps=p[i],v1=root(2*.92*(supply-ps)/rhoCold)
@@ -97,7 +105,7 @@ export function operatingPoint(speed=100, shaft=assumptions.shaft, extra=0){
  // Ideal pressure-matched streams, secondary air exiting the tail is counted once.
  const drive=Math.sqrt(sq(speed)+2*a.fanEfficiency*shaft/fanAir)
  const bypass=(fanAir-flow)*(drive-speed),cooling=v.ex*(v.ex/(rhoHot*a.tailArea)-speed)
- return {...v,valid,ram,supply,fanHead,fanAir,ins,out,tailT,flow,sf,lf,heatKW,massError,heatError,peak,available,
+ return {...v,area:a.tailArea,branchLoss,valid,ram,supply,fanHead,fanAir,ins,out,tailT,flow,sf,lf,heatKW,massError,heatError,peak,available,
    shaftMargin:gross-shaft/.94/1000,thrust:bypass+cooling,drive,shortHead:rows[0].out-header,longHead:tail-header}
 }
 export const targets={mass:collection-long-net,heat:net*cp*(Tref-Tint)/1000-gross*cruise.reject}

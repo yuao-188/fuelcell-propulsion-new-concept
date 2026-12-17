@@ -1,0 +1,32 @@
+.stage:has(> .rc-system) {container-type:inline-size}
+.rc-system {
+  position:absolute;
+  inset:55px 12px 10px;
+  display:grid;
+  place-items:center;
+  color:#244754;
+  overflow:auto;
+  scrollbar-width:thin;
+}
+.rc-system svg {
+  display:block;
+  width:100%;
+  height:100%;
+  text-anchor:middle;
+  font:600 17px "Segoe UI","Microsoft YaHei",sans-serif;
+  fill:currentColor;
+}
+.rc-system .rc-tall {display:none;font-size:15px}
+.rc-system .rc-caption {fill:#5d7380;font-size:.91em;font-weight:500}
+.rc-system .rc-pulse {stroke-dasharray:.05 24.95;animation:rc-travel .98s linear infinite}
+@keyframes rc-travel {to{stroke-dashoffset:-25}}
+@media(prefers-reduced-motion: reduce){.rc-system .rc-pulse {animation:none}}
+@container (max-width: 630px) {
+  .rc-system .rc-tall {display:block;min-height:550px}
+  .rc-system .rc-wide {display:none}
+}
+@media(max-width:650px){
+  .app .stage:has(> .rc-system) {height:min(880px,calc(161vw + 56px));min-height:612px}
+  .app.cinema .stage:has(> .rc-system) {height:100%;min-height:0}
+  .rc-system {inset:50px 5px 6px}
+}

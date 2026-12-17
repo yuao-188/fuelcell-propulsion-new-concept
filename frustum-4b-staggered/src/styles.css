@@ -59,3 +59,15 @@ article{width:min(780px,100%);scrollbar-width:thin}
 .barRow{gap:2px;margin-top:8px}.barRow b{font-size:12px;padding-left:6px}.barRow span{font-size:12px;color:white;background:#1576bb;overflow:hidden;line-height:26px;min-width:0;text-align:center;border-radius:3px}.barRow span:nth-child(2){background:#c36312}.barRow span:nth-child(3){background:#c8344b}
 article summary{cursor:pointer;font-weight:600;color:#17796e;margin:14px 0}.foot{border-top:1px solid #dce8e7;padding-top:12px;font-size:13px;color:#607783}
 @media(max-width:650px){.shade{padding:6px}.shade article{padding:18px 10px;max-height:94dvh}.review-title h2{font-size:16px}article .seq button{padding-inline:3px;font-size:12px}.speed{gap:6px;padding:8px}.speed button,.speed label{font-size:12px}td,th{font-size:11px;padding:7px 2px}.barRow span{font-size:10px}}
+nav{gap:clamp(14px,2.1vw,40px)}
+.lip-control label,.service-title,.services>div{display:flex;align-items:center;justify-content:space-between}
+.lip-control label b{font-size:17px;color:var(--green)}.lip-control input{width:100%;accent-color:var(--green);margin:14px 0}
+.gas-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gas-tabs button{border:1px solid var(--edge);font-size:14px;padding:9px}
+.gas-tabs button:last-child{grid-column:1/-1}
+.gas-tabs button[aria-pressed=true]{color:var(--green);border-color:#98c8c1;background:#e7f4ef;font-weight:600}
+.service-title h3{margin:0}.service-title button,.services button{color:var(--green);font-size:13px}
+.services>div{min-height:34px}.services i{background:var(--line);width:20px;height:5px;border-radius:4px}
+.services label{flex:1}.services input{accent-color:var(--line)}
+.ref-stack{margin-top:10px}.check button{font-size:14px;color:var(--green);margin-top:7px;padding-left:0}
+@media(max-width:1280px){nav a{font-size:14px;gap:5px}nav{gap:15px}}

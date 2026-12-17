@@ -10,7 +10,11 @@ export function paths(s:State) {
  const tracks:{curve:T.CatmullRomCurve3,tint:Tint,weight:number,points:T.Vector3[],path:Path2D,xy:T.Vector3[],dist:number[]}[]=[]
  const add=(p:Pt[],tint:Tint,step:number,weight=1,theta=0)=>{
    if((s.mode==='flow'||back)&&s.step&&s.step!==step&&!(step===5&&(s.step===4||s.step===1)))return
-   const curve=new T.CatmullRomCurve3(p.map(([x,y])=>new T.Vector3(x,y*Math.cos(theta),y*Math.sin(theta)+.9)),false,'centripetal')
+   const curve=new T.CatmullRomCurve3(p.map(([x,y])=>{
+     const w=tint==='hot'&&Math.abs(y)>60&&Math.abs(y)<97&&x<764&&x>706
+       ? -Math.PI/16*T.MathUtils.smoothstep(x,706,719)*(1-T.MathUtils.smoothstep(x,740,764)):theta
+     return new T.Vector3(x,y*Math.cos(w),y*Math.sin(w)+.9)
+   }),false,'centripetal')
    tracks.push({curve,tint,weight,points:curve.getPoints(Math.max(24,p.length*5)),path:new Path2D(),xy:[],dist:[]})
  }
  const focus=back||ej||s.mode==='flow'&&s.step>0
@@ -66,8 +70,9 @@ export function paths(s:State) {
      put([[980,140],[988,132],[990,103],[990,79],[981,70],[954,70],[912,72],[820,74],[765,74],[740,65]],'hot',1)
      put(turn,'hot',5)
      put([[1255,78],[1485,84],[1725,92],[1975,102],[2010,104]],'exhaust',3)
-     put([[2010,104],[2048,104],[2095,76],[2150,63],[2220,63]],'exhaust',3)
-     put([[2010,104],[1990,91],[1985,76],[1994,69],[2026,70],[2036,65],[2036,54],[2026,49],[1990,49],[820,49],[755,49],[725,53],[709.24,77.74]],'long',4)
+     put([[2010,104],[2048,106],[2095,80],[2150,63],[2220,63]],'exhaust',3)
+     const mouth=59+(s.radius+sign*s.offset-59)*.5
+     put([[1975,102],[1979,89],[1982,mouth+3],[1993,mouth],[2005,(mouth+69)*.5],[2026,70],[2036,65],[2036,54],[2026,49],[1990,49],[820,49],[755,49],[725,53],[709.24,77.74]],'long',4)
    }
  }
  const tmp=new T.Vector3()

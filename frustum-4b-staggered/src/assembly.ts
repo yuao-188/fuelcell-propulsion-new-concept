@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {tail,stages,pack,span} from './design'
 import {createMixer} from './mixer'
+import {createBridge} from './bridge'
+import {sleeve,ports,exits,rails} from './penetrations'
 import {createStack} from './stacks'
 
 type Pt=[number,number]
@@ -81,23 +83,6 @@ export function intake(i:number,half:boolean){
  }
  return g
 }
-function tailNozzle(half:boolean){
- const g=new T.Group(),{deep,trim,wall,add,seam,box}=tooling(g,half)
- const s=tail
- const shell=Array.from({length:57},(_,j):Pt=>{
-  const u=j/56
-  return [s+210*u,243-143*u*u*(3-2*u)]
- })
- wall('末级汇流腔与环形排气口',shell,3,skin('#658497',.69,.3))
- add('尾部搭接环',[[s+2,246],[s+4,247],[s+8,246.7],[s+10,245.15]],trim)
- for(const k of [14,19,46,49])wall('尾锥加强圈',shell.slice(k,k+2).map(([x,y])=>[x,y+3] as Pt),k===14?1.2:.7,k<20?deep:trim)
- box('排气唇口',s+206,s+210,103,104.5,trim)
- // A forward-facing annular scoop diverts a small part of the combined flow.
- wall('尾端取气唇',[[s+53,74],[s+63,76],[s+86,78]],2.5,deep)
- add('取气圆边',[[s+53,74],[s+51.6,74.45],[s+51.4,75.5],[s+53,76.5]],trim)
- seam(s+26,59,5,trim)
- return g
-}
 const goldBrown=()=>skin('#b0804b',.62,.32)
 function valve(g:T.Group,half:boolean,x:number,lo:number,hi:number,short:boolean) {
  const {deep,trim,box,add}=tooling(g,half)
@@ -109,32 +94,41 @@ function valve(g:T.Group,half:boolean,x:number,lo:number,hi:number,short:boolean
  add(name+'止回阀片',[[x-2,lo+2],[x-2,lo+3.2],[x-12,lo+6.3],[x-14,lo+6.3],[x-14,lo+5.35]],tint)
  add(name+'外圈止回阀片',[[x,hi-1],[x,hi-2],[x-12,hi-4],[x-12,hi-3]],tint)
 }
-export function pipes(half:boolean){
+export function pipes(half:boolean,isolated=false){
  const g=new T.Group(),{deep,trim,core,box,add,wall,arc,seam}=tooling(g,half)
- const blue=skin('#1178b3',.47),green=skin('#128059',.41),light=skin('#65bda3',.38)
  const bronze=goldBrown()
- box('阴极反应气主管',740,2060,14,18,blue)
- for(const dir of [-1,1]){
-   const p=new T.Mesh(new T.CylinderGeometry(4,4,1276,24),dir===1?green:light)
-   p.name=dir===1?'供氢管':'回氢管';p.rotation.z=Math.PI/2;p.position.set(1410,dir*29,-6);g.add(p)
- }
- for(let i=0;i<5;i++){
-  const x=stages[i].x
-  box('反应空气接头',x+34,x+41,18,20,trim)
-  box('反应管隔离筒衬套',x+30,x+46,35.9,36.9,deep)
- }
- wall('中央管系隔离筒',[[710,34],[720,39],[2040,39],[2073,33],[2116,25],[2150,22]],-2.1,deep)
+ wall('中央管系隔离筒尾缘',[[2026,39],[2040,39],[2073,33],[2116,25],[2150,22]],-2.1,deep)
  add('中央管系尾盖',[[2147,0],[2147,20],[2150,22],[2150,0]],trim)
- box('独立长回流内壁',740,2026,39,41,core)
- box('长回流与顺流汇气隔壁',747,2004,56,59,core)
- add('双回流汇合薄唇',[[747,56],[738,57],[734,57.5],[738,58],[747,59]],trim)
+ if(isolated){
+    box('中央隔离筒近段',1610,2026,36.9,41,core)
+    box('回流环道近段',1610,2004,56,59,core)
+    box('阴极进气总管末段',1610,1922,14,18,skin('#127ac2',.36))
+    box('空气总管闷盖',1922,1926,0,18,deep)
+    for(const p of exits){
+      const {r,theta,size}=rails[p.service],a=theta*Math.PI/180
+      const tube=new T.Mesh(new T.CylinderGeometry(size,size,p.x-1610,20),skin(['','#c77a23','#16965a','#1c97a2'][p.service],.36))
+      tube.rotation.z=Math.PI/2;tube.position.set((1610+p.x)*.5,r*Math.cos(a),-r*Math.sin(a));g.add(tube)
+    }
+ }else{
+ wall('中央管系隔离筒前缘',[[710,34],[720,39],[740,39]],-2.1,deep)
+ g.add(sleeve(740,2026,36.9,41,[...ports,...exits],half,core,'中央管廊与长回流内壁'))
+ g.add(sleeve(747,2004,56,59,[...ports,...exits],half,core,'长回流与顺流汇气隔壁'))
+ g.add(createBridge(half))
  // The first intake turns the two upstream streams through 180 degrees.
  arc('一级双回流前端环形回弯',740,108.5,67.5,2,bronze)
  arc('回弯导流内芯',740,108.5,17.7,1.8,deep)
  box('一级吸气隔板延伸段',740,762,126.2,128,deep)
  wall('短回流外导壁',smooth(740,900,89,89.6),1.8,deep)
- wall('一级中央孔密封套',[[900,90],[980,78]],2,core)
- for(const st of stages.slice(1))wall(st.name+'中央孔密封套',[[st.x,st.ri-2],[st.x+span,st.ri-14]],2,core)
+ for(const st of stages){
+   // Four separate annular pockets behind the sealing lands.
+   const line:Pt[]=[[st.x,st.ri-2]]
+   for(const rail of rails){
+     const b=rail.tube*.56+.24,k=rail.dx
+     for(const [u,v] of [[k-b,2],[k-b,.5],[k+b,.5],[k+b,2]])line.push([st.x+u,st.ri-.15*u-v])
+   }
+   line.push([st.x+80,st.ri-14],[st.x+80,st.ri-12],[st.x,st.ri])
+   add(st.name+'中央孔密封套',line,core)
+ }
  box('一级回流封隔环',1000,1002,59,144,deep)
  add('前后集气分流唇',[[1000,130],[994,135],[986,140],[1000,144]],trim)
  for(const j of [1,2,3]){
@@ -144,12 +138,13 @@ export function pipes(half:boolean){
  valve(g,half,808,59,89.05,true)
  valve(g,half,790,41,56,false)
  for(const v of [1032,1272,1512,1752])seam(v,59,5,trim)
+ }
  // Continuously bounded return bend, free tail flow passes over the outside.
  const turn=Array.from({length:35},(_,i):Pt=>[2026+18.5*Math.sin(Math.PI*i/34),59.5-18.5*Math.cos(Math.PI*i/34)])
  const back=Array.from({length:35},(_,i):Pt=>[2026+20.5*Math.sin(Math.PI*i/34),59.5-20.5*Math.cos(Math.PI*i/34)])
  add('尾端回送环形弯管',[...turn,...back.reverse()],bronze)
  add('尾气回送内芯',[[2004,56],[2015,56.2],[2024,57.5],[2028,59.5],[2027,62],[2023,64.5],[2016,65],[2016,63],[2010,59],[2004,59]],deep)
- g.add(tailNozzle(half))
+ seam(1933,59,5,trim)
  return g
 }
 export function buildModule(i:number,half:boolean,cool:boolean){
