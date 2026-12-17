@@ -1,6 +1,10 @@
 // SI for operating data. All CAD stations, radii and plate dimensions are in mm.
 export const labels=['一级','二级','三级','四级','五级']
 export const fanD=1200, envelopeD=560, base=900, pack=160, span=80, pitch=240, tail=1940, end=2150
+// Downstream parts are dimensioned in the common module datum. Apply the new
+// compressor outlet station once, to the complete installed assembly.
+export const advance=86
+export const installedX=(x:number)=>x-advance
 export const openArea=Math.PI*(fanD**2-envelopeD**2)/4e6
 export const stageX=(i:number)=>base+i*pitch
 export const cells=[260,312,340,368,396],holes=130,length=Math.hypot(span,12)
@@ -17,7 +21,7 @@ export const net=cold.reduce((a,b)=>a+b,0)
 export const collection=stages.slice(1).reduce((a,b)=>a+b.vent,0)
 export const gross=stages.reduce((s,g)=>s+g.power,0)
 export type Mode='overview'|'stack'|'return'|'ejector'|'cell'|'flow'|'gas'|'pickup'
-export type Lens='assembly'|'sector'|'lobes'|'ring'|'plate'|'holes'|'bare'|'near'|'aft'|'boost'|'heat'|'connections'|'separator'|'diagram'
+export type Lens='assembly'|'sector'|'lobes'|'ring'|'plate'|'holes'|'anode'|'cathode'|'bare'|'near'|'aft'|'boost'|'heat'|'connections'|'separator'|'diagram'
 export type Pose='iso'|'side'|'end'
 export type Layers={nacelle:boolean,compressorCase:boolean,casing:boolean,mix:boolean,cells:boolean,pipes:boolean,lines:boolean}
 export type State={radius:number,offset:number,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,cool:boolean,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}

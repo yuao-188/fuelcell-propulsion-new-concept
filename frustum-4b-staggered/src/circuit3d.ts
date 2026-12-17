@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {headers,nozzleR} from './headers'
 import {stages} from './design'
 import {sleeve,point as P,ports,exits,rails,rad} from './penetrations'
 
-export const lineColors=['#127ac2','#c77a23','#16965a','#1c97a2','#7851bf','#51749e']
-export const lineNames=['阴极进气','阳极尾气','气氢供给','阴极排气','液氢预热','独立排水']
+export const lineColors=[...headers.map(t=>t.color),'#7851bf','#51749e']
+export const lineNames=[...headers.map(t=>t.name),'液氢预热','独立排水']
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0)
 const steel='#9badba',polish='#dae4e9',deep='#344c5f',warm='#ca9254'
 const ve=(a:number)=>P(0,1,a)
@@ -12,7 +13,7 @@ const cylAxis=(p:T.Vector3,v:T.Vector3,d:number)=>p.clone().addScaledVector(v,d)
 type V=T.Vector3
 // Keep full passages and the isolated system on the same station table.
 // Batch by medium to keep orbiting and individual circuit visibility inexpensive.
-export function circuit(half:boolean){
+export function circuit(half:boolean,only=-1){
  const root=new T.Group(), parts=Array.from({length:6},(_,i)=>{const m=new T.Group();m.name=lineNames[i];root.add(m);return m})
  const batches=new Map<string,T.BufferGeometry[]>()
  let id=0
@@ -33,8 +34,9 @@ export function circuit(half:boolean){
  const stem=(x:number,a:number,start:number,end:number,r:number,c:string,n=20,r2=r)=>post(P(x,start,a),P(x,end,a),r,c,n,r2)
  const shaft=(start:number,end:number,r:number,a:number,d:number,c:string,n=20,d2=d)=>post(P(start,r,a),P(end,r,a),d,c,n,d2)
  function ferrule(p:V,d:V,r:number,w=1,c=steel){
+   const envelope=r>7.8?9.04:Infinity // axial trunk unions fit between R18 and R36.9
    for(const [u,v,m,color,n] of [[-2.35,-1.45,1.14,deep,20],[-1.45,.95,1.35,c,6],[.95,1.5,1.15,polish,20],[1.5,2.25,1.13,deep,20]] as const)
-     post(cylAxis(p,d,u*w),cylAxis(p,d,v*w),m*r,color,n)
+     post(cylAxis(p,d,u*w),cylAxis(p,d,v*w),Math.min(m*r,envelope),color,n)
  }
  function line(pts:V[],r:number,c:string,smooth=true,n=10){
    const path=new T.CatmullRomCurve3(pts,false,'centripetal')
@@ -43,20 +45,23 @@ export function circuit(half:boolean){
  const arc=(x:number,r:number,a:number,b:number,d:number,c:string,N=24)=>line(Array.from({length:N+1},(_,j)=>P(x,r,a+(b-a)*j/N)),d,c,false,14)
  const mat=(color:string,metal=.38)=>new T.MeshStandardMaterial({color,metalness:metal,roughness:.3,side:T.DoubleSide})
  const shade=mat(lineColors[0])
- parts[0].add(sleeve(740,1922,14,18,ports.filter(v=>v.service===0).map(p=>({...p,h:rails[0].bore})),half,shade,'独立阴极供气腔'))
- shaft(1922,1926,0,0,18,deep,36,15)
+ const local=only>=0,focus=stages[only]
+ const left=local?focus.x-36:740,right=local?focus.x+116:1922
+ parts[0].add(sleeve(left,right,14,18,ports.filter(v=>v.service===0&&(!local||v.level===only)).map(p=>({...p,h:rails[0].bore})),half,shade,'独立阴极供气腔'))
+ if(!local)shaft(1922,1926,0,0,18,deep,36,15)
  for(const [k,t] of rails.entries()){
    id=k
    const color=lineColors[k],{theta:a,r,size}=t
-   const from=stages[0].x+t.dx
+   const from=local?left:stages[0].x+t.dx
    if(k){
-     const until=exits.find(e=>e.service===k)!.x
+     const until=local?right:exits.find(e=>e.service===k)!.x
      shaft(from,until,r,a,size,color,22)
-     shaft(from-3,from,r,a,size*.76,steel,18,size)
-     for(const x of [from+12,1095,1335,1575,1815,1930])ferrule(P(x,r,a),X,size,1.24)
+     if(!local)shaft(from-3,from,r,a,size*.76,steel,18,size)
+     for(const x of local?[left+7,right-7]:[from+12,1095,1335,1575,1815,1930])ferrule(P(x,r,a),X,size,1.24)
    }
    for(const [i,s] of stages.entries()){
-     const x=s.x+t.dx, rr=s.ri-t.dx*.15-2-t.tube-.46
+     if(local&&i!==only)continue
+     const x=s.x+t.dx, rootR=s.ri-t.dx*.15, rr=rootR-8
      const ra=k?r:16.7
      stem(x,a,ra,rr,t.bore,color)
      // A sealed penetration through both walls of the long-return passage.
@@ -70,22 +75,30 @@ export function circuit(half:boolean){
        stem(x,a,17.6,20.2,t.bore+2.1,deep)
        ferrule(P(x,27.2,a),ve(a),t.bore,1.2)
      }
-     ferrule(P(x,rr-t.tube-3.8,a),ve(a),t.bore,.88)
-     // Separate inner-edge plenums. Their outer lands finish on the conical liner.
-     arc(x,rr,0,half?180:360,t.tube,color,half?88:176)
-     for(let j=0;j<(half?6:12);j++){
-       const b=15+30*j
-       if(Math.abs(b-a)<12)continue
-       const v=P(0,1,b+90)
-       post(cylAxis(P(x,rr,b),v,-1.3),cylAxis(P(x,rr,b),v,1.3),t.tube+.25,steel,16)
-     }
-     const R=s.ri-t.dx*.15
-     for(let j=0;j<(half?16:32);j++){
-       const b=(j+.5)*360/32
-       stem(x,b,rr+t.tube*.62,R-.54,.56*t.tube,color,10)
+     ferrule(P(x,rr-2.2,a),ve(a),t.bore,.88)
+     // A lined radial socket joins the utility trunk to the corner gallery.
+     // Only the two supply circuits travel outward via dedicated dry inserts.
+     const port=headers[k], hX=s.x+port.x, hR=s.ri-.15*port.x+port.h
+     stem(x,a,rr,rootR-3,t.bore,color,20,nozzleR)
+     stem(x,a,rootR-3,rootR,nozzleR+.32,steel)
+     stem(x,a,rootR-3.5,rootR-2,nozzleR+.78,deep)
+     if(port.h>60){
+       const top=rootR+port.h,sg=Math.sign(hX-x)
+       stem(x,a,rootR-3,top-7,nozzleR,color)
+       line([P(x,top-7,a),P(x,top-4.8,a),P(x+sg*1.2,top-1.9,a),
+           P(x+sg*3.7,top-.15*sg*3.7,a),P(hX,hR,a)],nozzleR,color,true,18)
+     }else stem(x,a,rootR-3,hR,nozzleR,color)
+     // This is the gas domain inside the aligned through-ports, not an
+     // external tube on the inner bore. The annulus supplies all n plates.
+     arc(hX,hR,0,half?180:360,port.r,color,half?156:312)
+     if(half)for(const side of [0,180]){
+       const c=P(hX,hR,side),Z=new T.Vector3(0,0,1)
+       post(c,cylAxis(c,Z,.08),port.r,color,32)
+       post(cylAxis(c,Z,.08),cylAxis(c,Z,.1),port.r*.66,deep,32)
      }
    }
  }
+ if(!local){
  for(const p of exits){
    id=p.service
    const t=rails[id],{x,a}=p,d=t.size,c=lineColors[id]
@@ -191,6 +204,7 @@ export function circuit(half:boolean){
    const c=a===6?ret:water
    line([P(1985,189,a),P(1985,198,a),P(1980,204,a),P(1968,207,a),P(1963,211,a),P(1963,215,a)],a===6?2.25:a===-2?1.9:2.05,c)
    ferrule(P(1985,181,a),ve(a),2.55,1.27)
+ }
  }
  for(const [key,bufs] of batches){
    const [k,color]=key.split('/')

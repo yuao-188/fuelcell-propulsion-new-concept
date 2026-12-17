@@ -1,19 +1,18 @@
 import * as T from 'three'
-import {palette,stages,pack,span,State} from './design'
+import {advance,palette,stages,pack,span,State} from './design'
 import {mixerProfile} from './mixer'
 type Pt=[number,number]
 type Tint=keyof typeof palette
 // Section-plane traces are symbolic; speeds are for following branches, not CFD.
 export function paths(s:State) {
  const sector=s.lens==='sector',ring=s.lens==='ring',ej=s.mode==='ejector',back=s.mode==='return'
+ const shift=sector||ring||s.lens==='lobes'?0:advance
  const overview=s.mode==='overview'||s.mode==='flow'
  const tracks:{curve:T.CatmullRomCurve3,tint:Tint,weight:number,points:T.Vector3[],path:Path2D,xy:T.Vector3[],dist:number[]}[]=[]
  const add=(p:Pt[],tint:Tint,step:number,weight=1,theta=0)=>{
    if((s.mode==='flow'||back)&&s.step&&s.step!==step&&!(step===5&&(s.step===4||s.step===1)))return
    const curve=new T.CatmullRomCurve3(p.map(([x,y])=>{
-     const w=tint==='hot'&&Math.abs(y)>60&&Math.abs(y)<97&&x<764&&x>706
-       ? -Math.PI/16*T.MathUtils.smoothstep(x,706,719)*(1-T.MathUtils.smoothstep(x,740,764)):theta
-     return new T.Vector3(x,y*Math.cos(w),y*Math.sin(w)+.9)
+     return new T.Vector3(x-shift,y*Math.cos(theta),y*Math.sin(theta)+.9)
    }),false,'centripetal')
    tracks.push({curve,tint,weight,points:curve.getPoints(Math.max(24,p.length*5)),path:new Path2D(),xy:[],dist:[]})
  }
@@ -33,7 +32,7 @@ export function paths(s:State) {
    }
  }else for(const sign of (focus?[1]:[1,-1])){
    const put=(points:Pt[],t:Tint,step:number,w=1)=>add(points.map(([x,y])=>[x,sign*y]),t,step,w)
-   if(overview&&!s.step)for(const y of [383,537])put([[390,y],[620,y],[1950,y],[2250,y]],'thrust',0,.84)
+   if(overview&&!s.step)for(const y of [383,537])put([[390+advance,y],[620,y],[1950,y],[2250,y]],'thrust',0,.84)
    for(const [i,q] of stages.entries()){
      if(ej&&i!==s.idx)continue
      const M=sector||ring?0:q.x-pack, r=q.r, step=i===0?1:2
@@ -45,7 +44,7 @@ export function paths(s:State) {
        hot.push([M+a,i&&!ring&&!sector&&a<12?T.MathUtils.lerp(stages[i-1].ri+48,edge,a/12):edge])
      }
      if(!sector&&!ring){
-       if(!i)cold.unshift([455,246],[527,213],[576,189],[609,182],[667,186],[712,195])
+       if(!i)cold.unshift([455+advance,191],[568,180],[604,176],[629,178],[664,187],[695,190],[718,196])
        else cold.unshift([M-102,r+82],[M-73,r+57],[M-45,r+39],[M-36,r+36],[M-20,r+33])
      }
      cold.push([M+56,r]);hot.push([M+56,r])
@@ -65,14 +64,13 @@ export function paths(s:State) {
      }
    }
    if(!ej){
-     const turn:Pt[]=[]
-     for(let k=0;k<=32;k++)turn.push([740-43.5*Math.sin(k*Math.PI/32),108.5-43.5*Math.cos(k*Math.PI/32)])
-     put([[980,140],[988,132],[990,103],[990,79],[981,70],[954,70],[912,72],[820,74],[765,74],[740,65]],'hot',1)
+     const turn:Pt[]=[[758,49],[739,48.5],[719,54],[704,73],[696.5,108.5],[703,132],[718,146],[740,152]]
+     put([[980,140],[988,132],[990,103],[990,79],[981,70],[954,70],[912,72],[826,74],[803,69],[791,62],[780,57.5],[768,52],[758,49]],'hot',1)
      put(turn,'hot',5)
      put([[1255,78],[1485,84],[1725,92],[1975,102],[2010,104]],'exhaust',3)
      put([[2010,104],[2048,106],[2095,80],[2150,63],[2220,63]],'exhaust',3)
      const mouth=59+(s.radius+sign*s.offset-59)*.5
-     put([[1975,102],[1979,89],[1982,mouth+3],[1993,mouth],[2005,(mouth+69)*.5],[2026,70],[2036,65],[2036,54],[2026,49],[1990,49],[820,49],[755,49],[725,53],[709.24,77.74]],'long',4)
+     put([[1975,102],[1979,89],[1982,mouth+3],[1993,mouth],[2005,(mouth+69)*.5],[2026,70],[2036,65],[2036,54],[2026,49],[1990,49],[820,49],[792,46.8],[776,45.3],[766,46],[758,49]],'long',4)
    }
  }
  const tmp=new T.Vector3()
@@ -82,7 +80,7 @@ export function paths(s:State) {
    const r=stages[s.idx].r
    const markers=sector?[[0,r+61],[40,r+61],[80,r+61],[130,r+61],[160,r+61]]:
      [[833,74],[1320,49],[1240,81],[2010,102],[714,145]]
-    refs=markers.map(([x,y])=>{tmp.set(x,y,0).project(camera);return {x:(1+tmp.x)*w/2,y:(1-tmp.y)*h/2}})
+    refs=markers.map(([x,y])=>{tmp.set(x-shift,y,0).project(camera);return {x:(1+tmp.x)*w/2,y:(1-tmp.y)*h/2}})
    for(const tr of tracks){
     tr.xy=tr.points.map(p=>{tmp.copy(p).project(camera);return new T.Vector3((1+tmp.x)*w/2,(1-tmp.y)*h/2,0)})
     tr.path=new Path2D();tr.dist=[0]

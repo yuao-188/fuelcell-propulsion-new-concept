@@ -3,6 +3,7 @@ import {tail,stages,pack,span} from './design'
 import {createMixer} from './mixer'
 import {createBridge} from './bridge'
 import {sleeve,ports,exits,rails} from './penetrations'
+import {sockets} from './headers'
 import {createStack} from './stacks'
 
 type Pt=[number,number]
@@ -112,22 +113,20 @@ export function pipes(half:boolean,isolated=false){
  }else{
  wall('中央管系隔离筒前缘',[[710,34],[720,39],[740,39]],-2.1,deep)
  g.add(sleeve(740,2026,36.9,41,[...ports,...exits],half,core,'中央管廊与长回流内壁'))
- g.add(sleeve(747,2004,56,59,[...ports,...exits],half,core,'长回流与顺流汇气隔壁'))
+ g.add(sleeve(819,2004,56,59,[...ports,...exits],half,core,'长回流与顺流汇气隔壁'))
  g.add(createBridge(half))
+ // Stagger the continuous lips. Short return enters the overlap from +X,
+ // passes above the recessed divider and joins the long stream at its nose.
+ add('回弯内侧弧形导唇',[...smooth(747,780,56,64),[781,64.45],[781.6,65.5],[781,66.55],...smooth(747,780,59,67).reverse()],deep)
+ add('双回流环隙分隔鼻锥',[...smooth(774,819,49.5,56),...smooth(774,819,52.5,59).reverse(),[773,52.13],[772.5,51],[773,49.87]],core)
  // The first intake turns the two upstream streams through 180 degrees.
  arc('一级双回流前端环形回弯',740,108.5,67.5,2,bronze)
  arc('回弯导流内芯',740,108.5,17.7,1.8,deep)
  box('一级吸气隔板延伸段',740,762,126.2,128,deep)
  wall('短回流外导壁',smooth(740,900,89,89.6),1.8,deep)
  for(const st of stages){
-   // Four separate annular pockets behind the sealing lands.
-   const line:Pt[]=[[st.x,st.ri-2]]
-   for(const rail of rails){
-     const b=rail.tube*.56+.24,k=rail.dx
-     for(const [u,v] of [[k-b,2],[k-b,.5],[k+b,.5],[k+b,2]])line.push([st.x+u,st.ri-.15*u-v])
-   }
-   line.push([st.x+80,st.ri-14],[st.x+80,st.ri-12],[st.x,st.ri])
-   add(st.name+'中央孔密封套',line,core)
+   const taps=sockets.map(p=>({...p,x:st.x+p.x})).sort((a,b)=>a.x-b.x)
+   g.add(sleeve(st.x,st.x+80,st.ri-2,st.ri,taps,half,core,st.name+'四路独立穿舱密封套',.15))
  }
  box('一级回流封隔环',1000,1002,59,144,deep)
  add('前后集气分流唇',[[1000,130],[994,135],[986,140],[1000,144]],trim)
@@ -135,8 +134,8 @@ export function pipes(half:boolean,isolated=false){
   const end=stages[j].x+80,rr=stages[j+1].r-44
   add('级间内侧排气分流唇',[[end+6,rr+4],[end+14,rr-1],[end+22,rr-1.8],[end+22,rr],[end+16,rr+.35]],trim)
  }
- valve(g,half,808,59,89.05,true)
- valve(g,half,790,41,56,false)
+ valve(g,half,863,59,89.05,true)
+ valve(g,half,842,41,56,false)
  for(const v of [1032,1272,1512,1752])seam(v,59,5,trim)
  }
  // Continuously bounded return bend, free tail flow passes over the outside.

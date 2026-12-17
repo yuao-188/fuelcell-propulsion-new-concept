@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {headers,sectors} from './headers'
 import { stages } from './design'
 
 // All lengths are in mm. X is the engine axis. At each axial station
@@ -82,13 +83,36 @@ function mouths(r:number,delta:number){
   return map
 }
 
+// The annular headers pass through the two unperforated margins. Build the
+// opening, lining and compression seal here, leaving the centre genuinely open.
+function margin(g:Surface,p:Point,bottom:number,top:number,outer:boolean,reverse?:Point){
+  const a=land,b=span-land
+  const v=(x:number,h:number)=>new THREE.Vector2(x,h)
+  const outline=[v(a,bottom),v(b,bottom),v(b,top),v(a,top)]
+  const cut:THREE.Vector2[][]=[]
+  for(const c of headers.filter(c=>(c.h>60)===outer)){
+    const at=(j:number,d:number)=>{const ang=tau*j/40,dx=d*Math.cos(ang);return v(c.x+dx,c.h+d*Math.sin(ang)+dx*slope)}
+    const radius=c.r+.76
+    cut.push(Array.from({length:40},(_,j)=>at(j,radius)))
+    for(let j=0;j<40;j++){
+      const q=(k:number,r:number,f=p,z=0)=>{const l=at(k,r);return f(l.x,l.y,z)}
+      for(const [u,w,col] of [[c.r,c.r+.4,c.color],[c.r+.4,c.r+.61,silver],[c.r+.61,radius,ink]] as const)
+        g.quad(q(j,u),q(j+1,u),q(j+1,w),q(j,w),col)
+      if(reverse)g.quad(q(j,c.r),q(j+1,c.r),q(j+1,c.r,reverse),q(j,c.r,reverse),c.color,ink)
+    }
+  }
+  const tris=THREE.ShapeUtils.triangulateShape(outline,cut)
+  const pts=[...outline,...cut.flat()].map(u=>g.vertex(p(u.x,u.y,0),graphite))
+  for(const tri of tris)g.indices.push(...tri.map(j=>pts[j]))
+}
+
 // Terraced section common to the exposed cell and the two half-ring cuts.
 // The grooves lie on the reactant side, separate from the cooling bores.
-function section(g:Surface,p:Point){
+function section(g:Surface,p:Point,reverse?:Point){
   const a=land,b=span-land
   const band=(u:number,v:number,h:number,k:number,c:string)=>
     g.quad(p(a,u,0),p(b,v,0),p(b,k,0),p(a,h,0),c)
-  band(0,0,lo-1,lo-1,graphite)
+  margin(g,p,0,6.8,false,reverse)
   band(lo-1,lo-1,lo,lo,lip)
   band(hi,hi,hi+1,hi+1,lip)
   band(hi+1,hi+1,hi+3,hi+6,'#172d36')
@@ -96,24 +120,40 @@ function section(g:Surface,p:Point){
   band(hi+4,hi+7,hi+15,hi+18,'#57aca3')
   band(hi+15,hi+18,hi+16,hi+19,'#8cc5b5')
   band(hi+16,hi+19,hi+18,hi+21,'#233442')
-  band(width-land,width-land,width,width,graphite)
-  const start=(x:number)=>hi+18+3*(x-a)/(b-a)
-  const end=width-land, num=25, ds=(b-a-3)/num
-  let prev=a
-  for(let j=0;j<num;j++){
-    const u=a+1.5+(j+.18)*ds,v=u+.64*ds
-    const t=end-2-Math.abs(j-(num-1)/2)*.17
-    g.quad(p(prev,start(prev),0),p(u,start(u),0),p(u,end,0),p(prev,end,0),graphite)
-    const depth=-.14
-    g.quad(p(u,start(u),0),p(u,start(u),depth),p(u,t,depth),p(u,t,0),lip)
-    g.quad(p(u,start(u),depth),p(v,start(v),depth),p(v,t,depth),p(u,t,depth),'#152832')
-    g.quad(p(v,start(v),depth),p(v,start(v),0),p(v,t,0),p(v,t,depth),silver)
-    g.quad(p(u,start(u),0),p(v,start(v),0),p(v,start(v),depth),p(u,start(u),depth),ink)
-    g.quad(p(u,t,0),p(u,t,depth),p(v,t,depth),p(v,t,0),lip)
-    g.quad(p(u,t,0),p(v,t,0),p(v,end,0),p(u,end,0),graphite)
-    prev=v
+  margin(g,p,113.2,width,true,reverse)
+  // The section exposes a strip of the membrane-side cathode field at
+  // either end. The middle terrace opens the separate axial cooling bores.
+  for(const top of [true,false]){
+    const depth=-.155, port=headers[top?0:3], num=28, pitch=(b-a)/num
+    const pt=(x:number,y:number,d=0)=>p(top?x:80-x,top?y:120-y,d)
+    const start=(x:number)=>top?hi+18+3*(x-a)/(b-a):120-lo+1
+    const tint=top?'#185f8e':'#267988',ink2=top?'#143e55':'#15545b'
+    const end=(x:number)=>111.96-(x-a)*.034
+    const root=(x:number)=>107.8-(x-a)*.015
+    const strip=(u:number,v:number,l:number,t:number,z:number,shade:string,shade2=shade)=>
+       g.quad(pt(u,l,z),pt(v,l,z),pt(v,t,z),pt(u,t,z),shade,shade2)
+    // Open distribution slot, progressively tapering toward the sealed end.
+    for(const [u,v] of [[a,8.6],[8.6,11.4],[11.4,b]]){
+       g.quad(pt(u,root(u),depth),pt(v,root(v),depth),pt(v,end(v),depth),pt(u,end(u),depth),ink2,tint)
+       if(u!==8.6){
+         g.quad(pt(u,end(u),depth),pt(v,end(v),depth),pt(v,end(v),0),pt(u,end(u),0),silver)
+         g.quad(pt(u,end(u)),pt(v,end(v)),pt(v,113.2),pt(u,113.2),graphite)
+       }else{
+         g.quad(pt(u,end(u),depth),pt(v,end(v),depth),pt(v,113.2,.015),pt(u,113.2,.015),tint,port.color)
+         strip(u,v,113.2,114.76,.025,port.color)
+       }
+    }
+    for(let j=0;j<num;j++){
+      const x=a+j*pitch,xx=x+pitch,u=x+.62,v=xx-.62
+      for(const [s,t] of [[x,u],[v,xx]]){
+        g.quad(pt(s,start(s)),pt(t,start(t)),pt(t,root(t)),pt(s,root(s)),graphite)
+        g.quad(pt(s,root(s)),pt(t,root(t)),pt(t,root(t),depth),pt(s,root(s),depth),lip)
+      }
+      for(const l of [u,v])g.quad(pt(l,start(l)),pt(l,start(l),depth),pt(l,root(l),depth),pt(l,root(l)),l===u?lip:silver)
+      g.quad(pt(u,start(u),depth),pt(v,start(v),depth),pt(v,root(v),depth),pt(u,root(u),depth),'#142730',ink2)
+      g.quad(pt(u,start(u)),pt(v,start(v)),pt(v,start(v),depth),pt(u,start(u),depth),ink)
+    }
   }
-  g.quad(p(prev,start(prev),0),p(b,start(b),0),p(b,end,0),p(prev,end,0),graphite)
 }
 
 export function createStack(index:number,half:boolean){
@@ -124,15 +164,33 @@ export function createStack(index:number,half:boolean){
     channelLength,clearAreaMm2:n*holes,innerSingleRows:single,outerDoubleRows:rows-single}
   const count=half?n/2:n
   const shell=new Surface(),rim=new Surface(),cut=new Surface()
-  const angle=(j:number)=>-j*delta
-  const point=(x:number,r:number,j:number):V=>[x,(r-x*slope)*Math.cos(angle(j)),(r-x*slope)*Math.sin(angle(j))]
+  const pattern=sectors(ri,n)
+  const angle=(j:number)=>{
+    const k=Math.min(Math.floor(j),n-1)
+    const [a,b]=pattern.cells[k]
+    return -a-(b-a)*(j-k)
+  }
+  const at=(x:number,r:number,t:number):V=>[x,(r-x*slope)*Math.cos(t),(r-x*slope)*Math.sin(t)]
+  const point=(x:number,r:number,j:number):V=>at(x,r,angle(j))
   // Revolve each shoulder with hard edges and smooth the circular sweep.
   function ring(g:Surface,x:number,r:number,xx:number,rr:number,c:string){
-    for(let k=0;k<=count;k++){
-      const t=g.vertex(point(x,r,k),c,k,0)
-      g.vertex(point(xx,rr,k),c,k,1)
-      if(k)g.indices.push(t-2,t,t+1,t-2,t+1,t-1)
+    for(let k=0;k<count;k++){
+      const [a,b]=pattern.cells[k]
+      const t=g.vertex(at(x,r,-a),c,0,0)
+      g.vertex(at(xx,rr,-a),c,0,1)
+      g.vertex(at(x,r,-b),c,1,0)
+      g.vertex(at(xx,rr,-b),c,1,1)
+      g.indices.push(t,t+2,t+3,t,t+3,t+1)
     }
+  }
+  // These two sealed inserts occupy separate angular sectors between cells.
+  // Their radial bores deliver hydrogen and air to the outside galleries.
+  for(const [a,b] of pattern.lands){
+    for(const r of [ri,ro]){
+      rim.quad(at(0,r,-a),at(80,r,-a),at(80,r,-b),at(0,r,-b),'#607884')
+      for(const t of [a,b])rim.quad(at(0,r,-t),at(80,r,-t),at(80,r+(r===ri?1:-1),-t),at(0,r+(r===ri?1:-1),-t),graphite)
+    }
+    for(const x of [0,span])rim.quad(at(x,ri,-a),at(x,ro,-a),at(x,ro,-b),at(x,ri,-b),lip)
   }
   for(const x of [0,span]){
     const face=new Surface()
@@ -150,8 +208,9 @@ export function createStack(index:number,half:boolean){
       for(let j=0;j<layers.length-1;j++){
         const [u,t,c]=layers[j],[v,f]=layers[j+1]
         const a=r+d*t,b=r+d*f
-        shell.quad(point(land,a,k+u),point(land,b,k+v),
-          point(span-land,b,k+v),point(span-land,a,k+u),c)
+        const av=v===1?-pattern.cells[k][1]:angle(k+v)
+        shell.quad(point(land,a,k+u),at(land,b,av),
+          at(span-land,b,av),point(span-land,a,k+u),c)
       }
     }
     // Both compression shoulders fit inside the actual cone and the unperforated lands.
@@ -267,7 +326,7 @@ export function createDetail(index:number,expose=false){
     }
   }
   if(expose){
-    section(skin,skinP)
+    section(skin,skinP,(x,h)=>p(x,h,-zHalf(x,h)))
     // Leave the negative-Z outer passage closed in the double-hole rows.
     for(const [h,t,z] of [[lo,trans,.5],[trans,hi,1.125]]){
       for(const x of [a,b])body.quad(p(x,h,z),p(x,t,z),skinP(x,t,0),skinP(x,h,0),graphite)
@@ -288,7 +347,12 @@ export function createDetail(index:number,expose=false){
       const x=xs[k],xx=xs[k+1]
       if(expose&&sign===1&&x===a)continue
       const v=(u:number,h:number)=>p(u,h,sign*zHalf(u,h))
-      skin.quad(v(x,0),v(xx,0),v(xx,width),v(x,width),cs[k])
+      if(expose&&sign===-1&&x===a){
+        const back:Point=(u,h)=>v(u,h)
+        margin(skin,back,0,lo-1,false)
+        margin(skin,back,113.2,width,true)
+        skin.quad(v(x,lo-1),v(xx,lo-1),v(xx,113.2),v(x,113.2),cs[k])
+      }else skin.quad(v(x,0),v(xx,0),v(xx,width),v(x,width),cs[k])
     }
   }
   const wall=bores.add(root,'130 个方孔的通道内壁',material(.16,.59))

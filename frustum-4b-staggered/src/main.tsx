@@ -6,7 +6,7 @@ import Flow from './Flow'
 import Circuit from './Circuit'
 import {lineColors,lineNames} from './circuit3d'
 import Projection from './Projection'
-import {Mode,Lens,State,labels,stages,defaults,palette,layerNames,phases,descriptions,openArea,short,long,net,gross} from './design'
+import {Mode,Lens,State,installedX,end,labels,stages,defaults,palette,layerNames,phases,descriptions,openArea,short,long,net,gross} from './design'
 import {mixerDims} from './mixer'
 import {operatingPoint,channels} from './balance'
 import {Compare,fmt} from './Review'
@@ -27,7 +27,7 @@ function Block({title,children}:{title:string,children:ReactNode}){return <secti
 function Facts({rows}:{rows:string[][]}){return <dl>{rows.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
 
 function Legend({brief=false}:{brief?:boolean}){return <div className="legend">{Object.values(palette).map((v,i)=>brief&&i>2?null:<span key={i}><i style={{background:v}}/>{['新风','热气','掺混气','汇流','推进','长回流'][i]}</span>)}</div>}
-const opt:Record<Lens,string>={boost:'单级离心增压器',heat:'液氢预热',connections:'单级接口',separator:'分水回氢',diagram:'系统原理图',assembly:'安装位置',sector:'轴向剖面',lobes:'波瓣尾缘',ring:'整环',plate:'单片剖面',holes:'方孔近景',bare:'仅看电堆',near:'前端回弯',aft:'尾端取气'}
+const opt:Record<Lens,string>={boost:'单级离心增压器',heat:'液氢预热',connections:'单级接口',separator:'分水回氢',diagram:'系统原理图',assembly:'安装位置',sector:'轴向剖面',lobes:'波瓣尾缘',ring:'整环',plate:'单片剖面',cathode:'阴极流场',anode:'阳极流场',holes:'方孔近景',bare:'仅看电堆',near:'前端回弯',aft:'尾端取气'}
 function App(){
  const [s,set]=useState(()=>init(address())),[flat,setFlat]=useState(true),[large,expand]=useState(false),[about,show]=useState(-1)
  const [proj,project]=useState(location.hash==='#projection')
@@ -46,14 +46,14 @@ function App(){
   return ()=>{window.removeEventListener('hashchange',hash);window.removeEventListener('keydown',escape)}
  },[])
  const g=stages[i],d=mixerDims(i)
- const lenses:Lens[]=stack?['assembly','bare']:rec?['assembly','near','aft']:cell?['plate','holes']:['assembly','sector','lobes','ring']
+ const lenses:Lens[]=stack?['assembly','bare']:rec?['assembly','near','aft']:cell?['plate','holes','cathode','anode']:['assembly','sector','lobes','ring']
  const cut=!gas&&!projected&&!flow&&!rec&&!cell&&!['sector','lobes'].includes(lens)
  const canFlow=(home&&!projected&&lens!=='boost')||rec||flow||ej&&['sector','assembly'].includes(lens)
- const title=noz?'长回流入口 · 分瓣取气唇':gas?(lens==='assembly'?'五级并联总管':lens==='connections'?g.name+' · 内缘集管':opt[lens]):lens==='boost'?opt[lens]:projected?'迎风投影 · 尺寸对比':home?'五级锥环 · 双回流 4B':flow?(flat?'推进与冷却气路 · 设计点':'三维气流剖面'):stack?(lens==='bare'?'五级独立锥环':'五级交错进气总成'):cell?g.name+' · '+opt[lens]:rec?({assembly:'一级双回流',near:'一级吸气腔与止回阀',aft:'尾端汇流与取气'}[lens as 'assembly']):g.name+'引射器 · '+opt[lens]
+ const title=noz?'长回流入口 · 分瓣取气唇':gas?(lens==='assembly'?'五级并联总管':lens==='connections'?g.name+' · 四角集管':opt[lens]):lens==='boost'?opt[lens]:projected?'迎风投影 · 尺寸对比':home?'五级锥环 · 双回流 4B':flow?(flat?'推进与冷却气路 · 设计点':'三维气流剖面'):stack?(lens==='bare'?'五级独立锥环':'五级交错进气总成'):cell?g.name+' · '+opt[lens]:rec?({assembly:'一级双回流',near:'一级吸气腔与止回阀',aft:'尾端汇流与取气'}[lens as 'assembly']):g.name+'引射器 · '+opt[lens]
  function inspect(l:Lens){
   patch({lens:l,pose:rec||l==='assembly'&&ej?'side':'iso',half:rec||ej&&l!=='ring',step:0,traces:s.traces&&(rec||ej&&l!=='ring')})
  }
- const facts=noz?[['上侧开口高度',s.radius+s.offset-59+' mm'],['下侧开口高度',s.radius-s.offset-59+' mm'],['入口环形面积',(Math.PI*(s.radius**2-59**2)/100).toFixed(1)+' cm²'],['长回流估算',fmt(point.lr)+' kg/s']]:home?[['风扇直径','Φ1200 mm'],['后段控制外径','Φ560 mm'],['外环投影面积',openArea.toFixed(3)+' m² · 78.2%'],['整机长度','2150 mm'],['堆端初选功率',gross.toFixed(2)+' kW']]:
+ const facts=noz?[['上侧开口高度',s.radius+s.offset-59+' mm'],['下侧开口高度',s.radius-s.offset-59+' mm'],['入口环形面积',(Math.PI*(s.radius**2-59**2)/100).toFixed(1)+' cm²'],['长回流估算',fmt(point.lr)+' kg/s']]:home?[['风扇直径','Φ1200 mm'],['后段控制外径','Φ560 mm'],['外环投影面积',openArea.toFixed(3)+' m² · 78.2%'],['整机长度',installedX(end)+' mm'],['堆端初选功率',gross.toFixed(2)+' kW']]:
  stack?[['完整锥环','5 级 · 1676 片'],['每级轴长','80 mm'],['轴向级距','240 mm'],['级间净距','160 mm'],['进气唇口起点','前级堆长的 54%']]:
  cell?[['周向单电池',g.n+' 片'],['单片有效区','110 × 70 mm'],['内侧 / 外侧','38 排单孔 / 46 排双孔'],['单孔净截面','1 × 1 mm'],['斜孔长 / 节距','80.9 / 1.25 mm'],['单片冷却孔','130 个'],['设计孔速',channels(i).v.toFixed(2)+' m/s'],['孔道及进出口损失',Math.round(channels(i).loss)+' Pa']]:
  ej?[['波瓣数量','24 瓣'],['径向峰谷差','16 mm'],['单瓣冷侧',(d.cold*100/24).toFixed(2)+' mm²'],['单瓣热侧',(d.hot*100/24).toFixed(2)+' mm²'],['收敛 / 混合','40 / 40 mm'],['扩压 / 布气','50 / 30 mm']]:
@@ -92,17 +92,20 @@ function App(){
       </section>
     </>}
     {noz&&<section className="block"><label><input type="checkbox" checked={layers.casing} onChange={()=>patch({layers:{...layers,casing:!layers.casing,lines:!layers.casing},half:true,pose:'side'})}/>显示安装位置</label><label className="ref-stack"><input type="checkbox" checked={layers.lines} onChange={()=>patch({layers:{...layers,lines:!layers.lines}})}/>叠加盘管与分支</label></section>}
-    {gas&&<Block title="管路视图"><div className="gas-tabs">{(['assembly','connections','heat','separator','diagram'] as Lens[]).map(l=><button key={l} aria-pressed={lens===l} onClick={()=>patch({lens:l,pose:'iso',services:lineNames.map(()=>true),layers:{...layers,cells:false},reset:s.reset+1})}>{l==='assembly'?'五级总管':opt[l]}</button>)}</div></Block>}
+    {gas&&<Block title="管路视图"><div className="gas-tabs">{(['assembly','connections','heat','separator','diagram'] as Lens[]).map(l=><button key={l} aria-pressed={lens===l} onClick={()=>patch({lens:l,pose:l==='connections'?'side':'iso',services:lineNames.map(()=>true),layers:{...layers,cells:l==='connections'},reset:s.reset+1})}>{l==='assembly'?'五级总管':opt[l]}</button>)}</div></Block>}
     {gas&&!schematic&&<>
-      {lens==='connections'&&<Block title="电堆级次"><Seq aria="电堆级次" values={labels} chosen={i} on={idx=>patch({idx})}/></Block>}
+      {lens==='connections'&&<>
+       <Block title="电堆级次"><Seq aria="电堆级次" values={labels} chosen={i} on={idx=>patch({idx})}/></Block>
+       <Block title="接口与集管"><Seq aria="接口与集管" values={['四角剖面','环形集管']} chosen={layers.cells?0:1} on={k=>patch({layers:{...layers,cells:!k},pose:k?'iso':'side',reset:s.reset+1})}/></Block>
+      </>}
       <section className="block">
         <div className="service-title"><h3>管路显隐</h3><button onClick={()=>patch({services:lineNames.map(()=>true)})}>全部显示</button></div>
-        <div className="services">{[0,3,4,2,1,5].map(j=><div key={j} style={{'--line':lineColors[j]} as React.CSSProperties}><label><input type="checkbox" checked={s.services[j]} onChange={()=>patch({services:s.services.map((v,k)=>j===k?!v:v)})}/><i/>{lineNames[j]}</label><button onClick={()=>patch({services:s.services.map((_,k)=>k===j)})}>单看</button></div>)}</div>
-        <label className="ref-stack"><input type="checkbox" checked={layers.cells} onChange={()=>patch({layers:{...layers,cells:!layers.cells}})}/>叠加电堆半剖</label>
+        <div className="services">{(lens==='connections'?[0,3,2,1]:[0,3,4,2,1,5]).map(j=><div key={j} style={{'--line':lineColors[j]} as React.CSSProperties}><label><input type="checkbox" checked={s.services[j]} onChange={()=>patch({services:s.services.map((v,k)=>j===k?!v:v)})}/><i/>{lineNames[j]}</label><button onClick={()=>patch({services:s.services.map((_,k)=>k===j)})}>单看</button></div>)}</div>
+        <label className="ref-stack"><input type="checkbox" checked={layers.cells} onChange={()=>patch({layers:{...layers,cells:!layers.cells},pose:lens==='connections'&&!layers.cells?'side':'iso'})}/>叠加电堆半剖</label>
       </section>
     </>}
-    {gas&&<Block title={lens==='heat'?'隔壁气化预热':lens==='connections'?'四道环形集管':lens==='separator'?'分水与回氢':'反应气系统'}>
-      <p>{lens==='heat'?'液氢从固定段上方接入。四圈螺旋管位于末级之后，管外的冷却尾气向管内氢传热。气氢经调压和引射后送入供氢总管。':lens==='connections'?'每级内孔从前到后依次为阴极进气、阳极出气、阳极进气和阴极排气环。径向接管用密封套管穿过回流环道。':lens==='separator'?'上方的阳极分离器将回氢送至引射器，另接独立吹扫口。下方的阴极分离器经背压阀向后排气，两侧分别排水。':'单级压气机向五级阴极并联供气。供氢、回氢、阴极排气各用独立总管，与电堆冷却气路隔开。'}</p>
+    {gas&&<Block title={lens==='heat'?'隔壁气化预热':lens==='connections'?'对角进排气':lens==='separator'?'分水与回氢':'反应气系统'}>
+      <p>{lens==='heat'?'液氢从固定段上方接入。四圈螺旋管位于末级之后，管外的冷却尾气向管内氢传热。气氢经调压和引射后送入供氢总管。':lens==='connections'?'沿轴向看上半剖，氢气从右上进入阳极，尾气从左下汇出。空气从左上进入阴极，湿排气从右下汇出。切到环形集管可看见两条供气支路沿密封隔条接入外缘，两条排气支路从内缘接回总管。':lens==='separator'?'上方的阳极分离器将回氢送至引射器，另接独立吹扫口。下方的阴极分离器经背压阀向后排气，两侧分别排水。':'单级压气机向五级阴极并联供气。供氢、回氢、阴极排气各用独立总管，与电堆冷却气路隔开。'}</p>
       {lens==='heat'&&<p>盘管用于展示布置。出口干度、预热温度和防结霜措施待热设计确定。</p>}
     </Block>}
     {flow&&<>
@@ -110,7 +113,10 @@ function App(){
      <Block title="气流路径"><div className="phases">{phases.map((n,j)=><button key={n} aria-pressed={j===s.step} onClick={()=>patch({step:j})}><span>0{j+1}</span>{n}</button>)}</div><p>{descriptions[s.step]}</p></Block>
     </>}
     {(ej||cell)&&<Block title={ej?'引射器位置':'电堆级次'}><Seq aria="级次" values={labels} chosen={i} on={n=>patch({idx:n})}/></Block>}
-    {(rec||ej||stack||cell)&&<Block title="观察对象"><div className={ej?'lens':''}><Seq aria="观察对象" values={lenses.map(l=>l==='assembly'&&rec?'全回路':l==='assembly'&&stack?'进气总成':opt[l])} chosen={lenses.indexOf(lens)} on={j=>inspect(lenses[j])}/></div></Block>}
+    {(rec||ej||stack||cell)&&<Block title="观察对象"><div className={ej||cell?'lens':''}><Seq aria="观察对象" values={lenses.map(l=>l==='assembly'&&rec?'全回路':l==='assembly'&&stack?'进气总成':opt[l])} chosen={lenses.indexOf(lens)} on={j=>inspect(lenses[j])}/></div></Block>}
+    {cell&&lens!=='holes'&&<Block title={lens==='plate'?'对角进排气':'膜电极侧 · 同向投影'}>
+     <p>{lens==='anode'?'右上进氢，左下回氢。':lens==='cathode'?'左上进空气，右下排出湿空气。':'氢气右上进、左下出。空气左上进、右下出。'}{lens==='plate'?'切换两侧流场可看分配槽和集流槽。中部横向方孔单独通冷却气。':'入口分配槽向并联沟槽供气，出口集流槽收集尾气。另两个通孔以密封圈隔离。'}</p>
+    </Block>}
     {cut&&<Block title="剖切方式"><Seq aria="剖切方式" values={['完整外观','轴向半剖']} chosen={half?1:0} on={j=>patch({half:j===1,traces:j===1&&s.traces})}/></Block>}
     {canFlow&&<div className="block motion">
      {!flow&&<label><input type="checkbox" checked={s.traces} onChange={()=>patch({traces:!s.traces,half:true})}/>显示气路</label>}

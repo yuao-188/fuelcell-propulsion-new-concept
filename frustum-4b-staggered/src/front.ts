@@ -6,11 +6,29 @@ type FrontLayers = { nacelle: boolean; compressorCase: boolean };
 const TAU = 2 * Math.PI;
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 
-// The retained impeller and diffuser match this original lumen. The reaction
-// air tube starts at x = 740.
+// Reuse the original radial clearances. The compressor cartridge occupies the
+// linear part of this map, while the empty lead-in and exit take most of the
+// shortening. Both quadratic transitions match the slope of the cartridge.
+const axialScale = .84;
+const cartridgeStart = 485, cartridgeEnd = 612;
+const offset = 464 - axialScale * cartridgeStart;
+function station(x: number) {
+  const linear = (u:number) => offset + u * axialScale;
+  if (x < cartridgeStart) {
+    const q = (cartridgeStart - x) / (cartridgeStart - 438);
+    return linear(x) + (438 - linear(438)) * q*q;
+  }
+  if (x > cartridgeEnd) {
+    const q = (x - cartridgeEnd) / (740 - cartridgeEnd);
+    return linear(x) + (654 - linear(740)) * q*q;
+  }
+  return linear(x);
+}
+
+// Axisymmetric casing from x = 438 to the new reaction air tube at x = 654.
 function cone(t: number) {
   const u = t * t * (3 - 2 * t);
-  return { x: 438 + 302 * t, outer: 156 - 138 * u, inner: 153 - 139 * u };
+  return { x: station(438 + 302 * t), outer: 156 - 138 * u, inner: 153 - 139 * u };
 }
 
 // Each lip and each section face has independent vertices for crisp cut edges.
@@ -86,7 +104,7 @@ function bearingStrut() {
   for (let i = 0; i <= count; i++) {
     // Rounded leading edge, thinner trailing edge and cylindrical root.
     const t = TAU * i / count, u = .5 - .5 * Math.cos(t);
-    const x = 595.2 + 12.6 * u;
+    const x = station(595.2 + 12.6 * u);
     const z = 2.1 * Math.sin(t) * (1.25 - .62*u);
     const j = supportSeat.findIndex(p => p.x >= x);
     const a = supportSeat[j-1], b = supportSeat[j];
@@ -113,7 +131,7 @@ function addSingleStageShaft(group: THREE.Group, cutMaterials: THREE.Material[])
   shaft.name = '单级增压传动与后支承';
   group.add(shaft);
   function turned(name: string, material: THREE.MeshStandardMaterial, stations: [number,number][], bore=0) {
-    const profile = stations.map(([x,outer]) => ({x,outer,inner:bore}));
+    const profile = stations.map(([x,outer]) => ({x:station(x),outer,inner:bore}));
     const part = new THREE.Mesh(shellGeometry(profile,false),material);
     part.name = name;
     shaft.add(part);
@@ -164,6 +182,12 @@ export async function createFront(url = new URL('./assets/front.glb', document.b
     const id = String(part.userData.id ?? part.name);
     imported.add(part.material);
     if (removed.has(id)) { discard.push(part); return; }
+    // Original compressor meshes use absolute millimetre positions with
+    // identity transforms. Leave the fan and the main motor untouched.
+    if (id.startsWith('compressor-')) {
+      part.scale.x = axialScale;
+      part.position.x = offset;
+    }
     const isNacelle = part.userData.group === 'outerShell';
     if (isNacelle) nacelleParts.push(part);
     // Unshare materials so the casing can be cut independently of the rotor.

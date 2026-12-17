@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {X} from 'lucide-react'
-import {gross,stages,short,long,net,collection,cruise} from './design'
+import {installedX,gross,stages,short,long,net,collection,cruise} from './design'
 import {channels,operatingPoint,point,returnLoss} from './balance'
 import {mixerDims} from './mixer'
 
@@ -14,7 +14,7 @@ export function Compare({close,initial,radius}:{radius:number,close:()=>void,ini
  <div className="seq">{['几何与设计点','被动引射','热量与推力'].map((t,k)=><button key={t} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>
  {tab===0?<><h3>五级锥环　·　mm</h3>
  <table><thead><tr>{['级次','轴向起点','内径　前 → 后','外径　前 → 后','片数','毛功率 kW'].map(s=><th key={s}>{s}</th>)}</tr></thead>
- <tbody>{stages.map(s=><tr key={s.name}><td>{s.name}</td><td>{s.x}</td><td>{2*s.ri} → {2*s.ri-24}</td><td>{2*s.ro} → {2*s.ro-24}</td><td>{s.n}</td><td>{s.power.toFixed(2)}</td></tr>)}</tbody></table>
+ <tbody>{stages.map(s=><tr key={s.name}><td>{s.name}</td><td>{installedX(s.x)}</td><td>{2*s.ri} → {2*s.ri-24}</td><td>{2*s.ro} → {2*s.ro-24}</td><td>{s.n}</td><td>{s.power.toFixed(2)}</td></tr>)}</tbody></table>
  <p>每级轴长 80 mm，级间净距 160 mm。后一级进气唇口前伸到前级堆长的 54% 处。电堆周向共 1,676 片，每片有效区 110 × 70 mm，按 0.40 A/cm²、0.67 V 初选，堆端合计 {gross.toFixed(2)} kW。</p>
  <h3>掺混目标　·　kg/s</h3>
  <table><thead><tr>{['级次','新风','引入热气','入堆合计','供下一级','短回或汇流'].map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>

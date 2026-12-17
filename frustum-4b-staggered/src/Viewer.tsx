@@ -4,26 +4,28 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {createStudio} from './finishes'
 import {createFront} from './front'
 import {buildModule,pipes} from './assembly'
+import {createFields} from './plateFields'
+import {headers} from './headers'
 import {createDetail} from './stacks'
 import {createMixer} from './mixer'
 import {paths} from './paths'
 import {circuit} from './circuit3d'
 import {createPickup} from './pickup'
 import {createNozzle} from './nozzle'
-import {State,base,stages,pack,span,tail} from './design'
+import {State,advance,base,stages,pack,span,tail} from './design'
 const preset=(s:State)=>{
  const {x,r,ro,ri}=stages[s.idx]
  function fit(target:number[],width:number,height:number,angle:number[],horizontal=false){return {target,width,height,angle,horizontal}}
  if(s.mode==='pickup')return s.layers.casing?fit([1960,0,0],807,675,[-.38,.16,1]):fit([2023,0,0],360,268,[-.68,.25,1])
- if(s.lens==='boost')return fit([556,0,0],670,473,[-.2,.14,1])
+ if(s.lens==='boost')return fit([542,0,0],582,449,[-.2,.14,1])
  if(s.mode==='gas'){
    if(s.lens==='heat')return fit([1950,35,0],710,557,[1,.18,.59])
    if(s.lens==='separator')return fit([1960,76,-46],298,244,[1,.15,.41])
-   if(s.lens==='connections')return fit([x+40,0,0],ri*4.8,ri*3.54,[-.59,.35,1])
+   if(s.lens==='connections')return s.layers.cells?fit([x+40,ri+54,0],260,183,[-.08,.05,1]):fit([x+40,0,0],ro*2.8,ro*2.52,[-.8,.23,1])
    return fit([1388,18,0],1560,760,[.33,.34,1])
  }
  if(s.lens==='holes')return fit([0,54,0],45,30,[-1,.13,.135],true)
- if(s.lens==='plate')return fit([40,54,0],173,126,[-.59,.14,1],true)
+ if(s.mode==='cell')return fit([40,54,0],154,175,s.lens==='plate'?[-.34,.16,1]:[-.14,.06,1])
  if(s.lens==='sector')return fit([80,r-11,-16],262,221,[.25,.07,1])
  if(s.lens==='lobes')return fit([31,r,0],216,155,[1,.85,.2])
  if(s.lens==='ring')return fit([80,0,s.half?-45:0],750,730,[-1,.32,.59])
@@ -34,8 +36,8 @@ const preset=(s:State)=>{
    return fit([1410,28,-12],1670,801,[-.28,.18,1])
  }
  if(s.mode==='ejector')return fit([x-79,(ro+ri)*.5+9,0],468,300,[.23,.18,1])
- if(s.mode==='flow')return fit([1100,0,0],2550,1640,[-.2,.18,1])
- return s.pose==='iso'?fit([917,-63,s.half?-55:0],2540,1650,[-.57,.32,1]):fit([1075,0,0],2500,1510,[-.5,.3,1])
+ if(s.mode==='flow')return fit([1057,0,0],2464,1640,[-.2,.18,1])
+ return s.pose==='iso'?fit([875,-63,s.half?-55:0],2454,1650,[-.57,.32,1]):fit([1032,0,0],2414,1510,[-.5,.3,1])
 }
 function free(g:T.Object3D){
  const mats=new Set<T.Material>(),geos=new Set<T.BufferGeometry>(),maps=new Set<T.Texture>()
@@ -66,6 +68,7 @@ export default function Viewer({s}:{s:State}){
   trace.style.pointerEvents='none';el.appendChild(trace)
   const pen=trace.getContext('2d')!
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,50000)
+  const aft=new T.Group();aft.position.x=-advance;scene.add(aft)
   const studio=createStudio(renderer,scene,el.clientWidth<740,eco)
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enableDamping=!eco;controls.dampingFactor=.14;controls.minZoom=.27;controls.maxZoom=120;controls.zoomToCursor=true
@@ -93,6 +96,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'&&!p.horizontal&&active.current.lens!=='lobes'){
       if(active.current.mode==='overview'&&active.current.lens!=='boost'||active.current.mode==='flow'){w=h=1580}
+      else if(active.current.mode==='cell')w=h=178
       else if(active.current.mode==='pickup'&&!active.current.layers.casing)w=h=295
       else w=h=760
     }
@@ -103,11 +107,12 @@ export default function Viewer({s}:{s:State}){
   }
   function orient(v:State){
    const p=preset(v)
+   if(!['overview','cell'].includes(v.mode)&&!(v.mode==='flow'&&!v.step)&&!['ring','sector','lobes'].includes(v.lens))p.target[0]-=advance
    const target=new T.Vector3().fromArray(p.target)
    let dir=v.pose==='iso'?p.angle:v.pose==='end'?(v.mode==='gas'?[1,0,0]:[-1,0,0]):[0,0,1]
    if(p.horizontal&&v.pose==='side')dir=[-.36,.05,1]
    if(v.pose==='end'&&v.lens==='lobes')dir=[1,0,0]
-   if(v.pose==='end'&&!p.horizontal&&v.lens!=='sector'&&v.lens!=='lobes'){target.z=0;target.y=0}
+   if(v.pose==='end'&&!p.horizontal&&v.lens!=='sector'&&v.lens!=='lobes'&&v.mode!=='cell'){target.z=0;target.y=0}
    if(v.pose==='end'&&v.lens==='sector')target.z=-45
    camera.up.set(0,1,0)
    if(p.horizontal)camera.up.set(0,0,1)
@@ -117,7 +122,7 @@ export default function Viewer({s}:{s:State}){
   }
   const built=new Map<string,ReturnType<typeof buildModule>>()
   const systems=new Map<string,T.Group>()
-  const sets=new Map<boolean,T.Group>()
+  const sets=new Map<string,T.Group>()
   let nozzle:T.Group|undefined,tag='',inlet:T.Group|undefined,position=''
   function hardware(v:State){
     if(nozzle)nozzle.visible=false
@@ -128,7 +133,7 @@ export default function Viewer({s}:{s:State}){
       if(position!==key||!inlet){
         if(inlet)free(inlet)
         inlet=createPickup(v.half,v.radius,v.offset)
-        scene.add(inlet);position=key
+        aft.add(inlet);position=key
       }
       inlet.visible=true
     }
@@ -137,21 +142,23 @@ export default function Viewer({s}:{s:State}){
       if(tag!==key||!nozzle){
         if(nozzle)free(nozzle)
         nozzle=createNozzle(v.half)
-        scene.add(nozzle);tag=key
+        aft.add(nozzle);tag=key
       }
       nozzle.visible=true
     }
     if(v.mode==='gas'||v.layers.lines&&v.mode!=='ejector'&&v.lens!=='bare'){
-      const cut=v.half&&v.mode!=='gas'
-      if(!sets.has(cut)){
-        const set=circuit(cut);sets.set(cut,set);scene.add(set)
+      const isolated=v.mode==='gas'&&v.lens==='connections'?v.idx:-1
+      const cut=v.half&&(v.mode!=='gas'||v.layers.cells)
+      const key=cut+':'+isolated
+      if(!sets.has(key)){
+        const set=circuit(cut,isolated);sets.set(key,set);aft.add(set)
       }
-      const set=sets.get(cut)!
+      const set=sets.get(key)!
       set.visible=true
       set.children.forEach((node,i)=>node.visible=v.mode!=='gas'||v.services[i])
     }
   }
-  const cacheGroup=new T.Group();scene.add(cacheGroup)
+  const cacheGroup=new T.Group();aft.add(cacheGroup)
   let special:T.Group|undefined,gas:ReturnType<typeof paths>|undefined
   const grid=new T.GridHelper(6000,80,'#a6bac3','#adbec6')
   grid.material.transparent=true;grid.material.opacity=.21;grid.position.set(tail*.5,-640,0);scene.add(grid)
@@ -177,7 +184,7 @@ export default function Viewer({s}:{s:State}){
       if(v.layers.pipes&&v.lens!=='bare'&&v.mode!=='gas'){
        const alone=v.mode==='pickup'&&!v.layers.casing&&!v.layers.lines
        const style=[v.half,alone].join(':')
-       if(!systems.has(style)){const a=pipes(v.half,alone);systems.set(style,a);scene.add(a)}
+       if(!systems.has(style)){const a=pipes(v.half,alone);systems.set(style,a);aft.add(a)}
        systems.get(style)!.visible=true
       }
     }else{
@@ -187,13 +194,43 @@ export default function Viewer({s}:{s:State}){
       if(v.lens==='plate'||v.lens==='holes'){
         special=createDetail(v.idx,v.lens==='plate')
         const near=special.getObjectByName('邻片');if(near)near.visible=v.lens==='holes'
-      }else special=createMixer(v.idx,v.half,v.cool,v.lens==='sector'||v.lens==='lobes'?v.lens:'whole')
+      }else if(v.lens==='cathode'||v.lens==='anode')special=createFields(v.idx,v.lens==='anode')
+      else special=createMixer(v.idx,v.half,v.cool,v.lens==='sector'||v.lens==='lobes'?v.lens:'whole')
       scene.add(special)
     }
-    if(v.traces&&(v.half||v.lens==='sector')&&!['plate','holes'].includes(v.lens)){
+    if(v.traces&&(v.half||v.lens==='sector')&&v.mode!=='cell'){
       gas=paths(v)
     }
     changed=true;renderer.shadowMap.needsUpdate=true
+  }
+  // The four service labels follow the actual ports in the section plane.
+  function portLegend(v:State,w:number,h:number){
+    if(gas)return
+    pen.clearRect(0,0,w,h)
+    const single=v.mode==='cell'&&v.lens!=='holes'
+    if(!single&&!(v.mode==='gas'&&v.lens==='connections'&&v.layers.cells))return
+    const d=camera.getWorldDirection(new T.Vector3())
+    if(Math.abs(d.z)<.78||w<310)return
+    const st=stages[v.idx]
+    const scale=w<600?11:13
+    pen.save();pen.font='600 '+scale+'px "Segoe UI","Microsoft YaHei",sans-serif'
+    for(const [i,port] of headers.entries()){
+      if(!single&&!v.services[i])continue
+      const x=port.x+(single?0:st.x-advance),y=port.h-.15*port.x+(single?0:st.ri)
+      const p=new T.Vector3(x,y,single?(st.ri+y)*Math.tan(Math.PI/st.n):0).project(camera)
+      const u=w*.5*(1+p.x),b=h*.5*(1-p.y)
+      const sign=u<w/2?-1:1,active=v.lens==='cathode'?i===0||i===3:v.lens==='anode'?i===1||i===2:true
+      const msg=['空气入口','阳极出口','氢气入口','阴极出口'][i],len=pen.measureText(msg).width
+      const l=Math.min(w*.162,Math.min(u,w-u)-len-18),top=Math.max(76,Math.min(b,h-78))
+      if(l<15||b<24||b>h-24)continue
+      const end=u+l*sign,color=active?port.color:'#6c8290'
+      pen.beginPath();pen.moveTo(u,b);pen.lineTo(end-9*sign,top);pen.lineTo(end,top)
+      pen.lineWidth=1.3;pen.strokeStyle=color;pen.stroke()
+      pen.beginPath();pen.arc(u,b,3.1,0,Math.PI*2);pen.fillStyle=color;pen.fill();pen.strokeStyle='#fff';pen.stroke()
+      pen.fillStyle='#f7fbfbee';pen.beginPath();pen.roundRect(sign>0?end:end-len-14,top-13,len+14,26,5);pen.fill()
+      pen.fillStyle=active?'#204852':'#6c8290';pen.textAlign=sign>0?'left':'right';pen.fillText(msg,end+7*sign,top+4)
+    }
+    pen.restore()
   }
   const request=()=>{changed=true};controls.addEventListener('change',request)
   const ro=new ResizeObserver(resize);ro.observe(el)
@@ -204,10 +241,10 @@ export default function Viewer({s}:{s:State}){
     const v=active.current
     const mode=old?.mode!==v.mode||old?.idx!==v.idx||old?.lens!==v.lens
     if(mode||old?.layers!==v.layers||old?.half!==v.half||old?.cool!==v.cool||old?.traces!==v.traces||old?.step!==v.step||old?.services!==v.services||old?.radius!==v.radius||old?.offset!==v.offset)assembly(v)
-    if(mode||v.mode==='pickup'&&old?.layers.casing!==v.layers.casing||old?.pose!==v.pose||v.mode==='flow'&&old?.step!==v.step||old?.reset!==v.reset||old?.half!==v.half)orient(v)
+    if(mode||v.mode==='pickup'&&old?.layers.casing!==v.layers.casing||v.lens==='connections'&&old?.layers.cells!==v.layers.cells||old?.pose!==v.pose||v.mode==='flow'&&old?.step!==v.step||old?.reset!==v.reset||old?.half!==v.half)orient(v)
     if(v.playing&&gas)time+=delta*.001*v.speed
     controls.update()
-    if(changed){renderer.render(scene,camera);gas?.project(camera,el.clientWidth,el.clientHeight)}
+    if(changed){renderer.render(scene,camera);portLegend(v,el.clientWidth,el.clientHeight);gas?.project(camera,el.clientWidth,el.clientHeight)}
     if(gas&&(changed||(v.playing&&now-paint>22))){
        gas.update(pen,time,el.clientWidth,el.clientHeight);paint=now
     }
