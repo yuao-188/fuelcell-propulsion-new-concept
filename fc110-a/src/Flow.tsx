@@ -45,11 +45,14 @@ function HeatExchanger({id}:{id:string}){
   </g>
 }
 function Stack({i,id}:{i:number;id:string}){
-  const h=42+i*2.8
+  const st=stages[i],front=st.frontRo*.222,rear=st.ro*.222
   return <g>
-    <rect x={-36} y={-h} width={72} height={2*h} rx={3.2} stroke="#617c89" strokeWidth={1.2} fill={`url(#${id}-plate)`}/>
-    {repeat(12).map(k=><path key={k} d={`M-28 ${(k-5.5)*(h-6)/6}h56`} stroke="#afc7cc" strokeOpacity={.67} strokeWidth={1.8} strokeLinecap="round"/>)}
-    {[-1,1].map(s=><g key={s} transform={`scale(${s} 1)`}>
+    <path d={`M-34 ${-front}L34 ${-rear}V${rear}L-34 ${front}Z`} stroke="#617c89" strokeWidth={1.2} fill={`url(#${id}-plate)`}/>
+    {repeat(12).map(k=>{
+      const y=(k-5.5)/6
+      return <path key={k} d={`M-29 ${y*(front-6)}L29 ${y*(rear-6)}`} stroke="#afc7cc" strokeOpacity={.67} strokeWidth={1.8} strokeLinecap="round"/>
+    })}
+    {[front,rear].map((h,j)=><g key={j} transform={`scale(${j?1:-1} 1)`}>
       <rect x={29} y={-h-2} width={9} height={h*2+4} rx={2} fill={`url(#${id}-steel)`} stroke="#718e99"/>
       {[-1,1].map(k=><circle key={k} cx={33.5} cy={k*(h-5)} r={1.8} fill="#5b7784"/>)}
     </g>)}

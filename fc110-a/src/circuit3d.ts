@@ -116,7 +116,9 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
    for(const [i,s] of stages.entries()){
      if(!includes(i))continue
      const port=headersFor(i)[k], x=ports.find(p=>p.level===i&&p.service===k)!.x
-     const rootR=s.ri, hX=s.x+port.x, hR=rootR+port.h
+     // A radial drill and its corner header can lie 12 mm apart axially.
+     // Evaluate the conical inner surface at each of the two stations.
+     const rootR=s.innerAt(x-s.x), hX=s.x+port.x, hR=s.innerAt(port.x)+port.h
      const ra=k?r+size-.9:17.4
      stem(x,a,ra,57,t.bore,color)
      if(k)shaft(x-4.65,x+4.65,r,a,size+.52,color,22)
@@ -127,14 +129,26 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      stem(x,a,65.7,70.45,t.bore+.94,steel)
      stem(x,a,64.1,66.3,t.bore+1.7,deep)
      stem(x,a,70.05,71.35,t.bore+1.85,polish)
-     stem(x,a,71.35,rootR-1.8,nozzleR,color)
-     if(i===0)ferrule(P(x,89,a),ve(a),nozzleR,1.1)
-     stem(x,a,rootR-1.8,rootR,nozzleR+.28,steel)
-     if(port.h>60){
+     const seat=rootR-(i===0?2.8:1.8)
+     stem(x,a,71.35,seat,nozzleR,color)
+     if(i===0){
+       ferrule(P(x,(71.35+seat)/2,a),ve(a),nozzleR,1.1)
+       // A gland spans the 2 mm tapered return sleeve below the stack.
+       stem(x,a,seat,rootR-.50,t.bore+.88,steel,32)
+       stem(x,a,seat-.85,seat,t.bore+1.28,deep,32)
+     }
+     // Reach the recessed socket (+0.36 mm) even on the uphill edge.
+     const shoulder=rootR+.36+(nozzleR+.28)*s.slope+.10
+     stem(x,a,i===0?rootR-.50:seat,shoulder,nozzleR+.28,steel,32)
+     if(port.h>(s.ro-s.ri)/2){
        const sg=Math.sign(hX-x)
-       stem(x,a,rootR,hR-7,nozzleR,color)
-       line([P(x,hR-7,a),P(x,hR-4,a),P(x+sg*1.3,hR-1.4,a),P(x+sg*4,hR,a),P(hX,hR,a)],nozzleR,color)
-     }else stem(x,a,rootR,hR,nozzleR,color)
+       const at=(dx:number,depth:number)=>{
+         const px=x+sg*dx
+         return P(px,s.innerAt(px-s.x)+port.h-depth,a)
+       }
+       stem(x,a,shoulder,rootR+port.h-7,nozzleR,color)
+       line([at(0,7),at(0,4),at(1.3,1.4),at(4,0),P(hX,hR,a)],nozzleR,color)
+     }else stem(x,a,shoulder,hR,nozzleR,color)
      ring(hX,hR,port.r,color,cut,384)
    }
  }

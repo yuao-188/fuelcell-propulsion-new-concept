@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {stages} from './design'
+import {stages,inletOffset,clampRise} from './design'
 
 const PI=Math.PI, COUNT=24
 const clip=(u:number)=>Math.max(0,Math.min(1,u))
@@ -31,8 +31,8 @@ export function profile(d:Dimensions,x:number,w=0){
    return {inner:lo+delta,outer:hi+delta,divider:split+delta}
  }
  // Round the inlet and outlet of each diffuser whilst preserving its length.
- const u=ease((x-mixed)/d.diffuser)
- return {inner:lerp(lo,d.ri+2.3,u),outer:lerp(hi,d.ro-2.3,u),divider:d.r}
+ const u=ease((x-mixed)/d.diffuser), lift=inletOffset(d,x)
+ return {inner:lerp(lo,d.ri+1.2,u)+lift,outer:lerp(hi,d.ro-1.2,u)+lift,divider:d.r+lift}
 }
 type Part='whole'|'sector'|'lobes'
 type Rim=(x:number,w:number)=>number
@@ -136,7 +136,9 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const steps=(a:number,b:number,count:number)=>Array.from({length:count+1},(_,k)=>lerp(a,b,k/count))
   const fuse=(...xs:number[][])=>[...new Set(xs.flat().map(x=>+x.toFixed(5)))].sort((a,b)=>a-b)
   const inlet=fuse(steps(lead,throat,24),[throat-3,throat-1,throat-.35])
-  const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,22),[L])
+  const endBand=steps(L-7,L-.25,16)
+  const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,32),
+                steps(mixed+diffuser,L,14),endBand,[L-.12,L])
   const foil=new THREE.Group(),duct=new THREE.Group(),hood=new THREE.Group()
   foil.name='波瓣隔板';duct.name='热侧内壁与连续扩压段';hood.name='冷侧收敛壁与唇口';group.add(foil,duct,hood)
   const inner:Rim=(x,w)=>profile(d,x,w).inner
@@ -153,16 +155,19 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const g=(x:number)=>(1.25-.86*ease((x-lead)/45))*ease((throat-x)/3)
   wall('冷热隔板 · 24 瓣',foil,inlet,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#ca9253','#ffd698',n,true)
   if(part==='lobes')return {group,foil,duct,hood}
-  wall('热侧导流内壁',duct,xs,(x,w)=>inner(x,w)-2,inner,'#456679','#90b1c0')
-  wall('冷侧收敛喷嘴',hood,xs,outer,(x,w)=>outer(x,w)+1.9,'#99afbd','#e0eef4')
+  // The wall lands on the 1.2 mm end-face seal, clear of the first and last slots.
+  const land=(x:number)=>ease((x-mixed)/diffuser)
+  const skinR:Rim=(x,w)=>outer(x,w)+1.9-.7*land(x)
+  wall('热侧导流内壁',duct,xs,(x,w)=>inner(x,w)-2+.8*land(x),inner,'#456679','#90b1c0')
+  wall('冷侧收敛喷嘴',hood,xs,outer,skinR,'#99afbd','#e0eef4')
   const lowN=waves*(part==='whole'?6:15)
   // The cold wall itself is the exposed flow surface. Roll its inlet edge
   // back into the wall, leaving all four fresh-air entrances open.
   const lip=steps(lead-0.95,lead,14)
   const h=(x:number)=>Math.sqrt(Math.max(0,.95**2-(x-lead)**2))
   wall('圆弧进气唇缘',hood,lip,x=>d.inHigh+.95-h(x),x=>d.inHigh+.95+h(x),'#c9d8df','#f0f5f8',lowN)
-  const endBand=steps(L-7,L-.25,16)
-  wall('出口压边',hood,endBand,(x,w)=>outer(x,w)+1.9,
-    (x,w)=>outer(x,w)+2.25+1.05*ease(Math.min(x-(L-7),L-.25-x)/1.25),'#bfd0d9','#e0edf0',lowN)
+  wall('出口压边',hood,endBand,skinR,
+    (x,w)=>lerp(skinR(x,w)+.17,d.frontRo+clampRise,ease(Math.min(x-(L-7),L-.25-x)/1.25)),
+    '#bfd0d9','#e0edf0',n)
   return {group,foil,duct,hood}
 }

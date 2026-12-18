@@ -11,7 +11,7 @@ import {circuit,intakeConnection} from './circuit3d'
 import {createNozzle} from './nozzle'
 import {State,base,stages,end,tail,nozzleX} from './design'
 const preset=(s:State)=>{
- const {x,r,ro,span,start,pack,lead}=stages[s.idx]
+ const {x,r,frontRo:ro,midR,span,start,pack,lead}=stages[s.idx]
  const fit=(target:number[],width:number,height:number,angle:number[]=[-.35,.23,1])=>({target,width,height,angle})
  switch(s.mode){
   case 'front':
@@ -19,21 +19,21 @@ const preset=(s:State)=>{
    if(s.lens==='wheel')return s.layers.motor?fit([436,0,0],612,490,[-.33,.17,1]):fit([535,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
    return fit([350,0,0],1300,1530,[.87,.26,1])
-  case 'pair':return fit([1094,0,s.half?-36:0],1100,615,[-.36,.26,1])
-  case 'single':return fit([x+span/2,0,0],ro*3.75,ro*2.77,[-.92,.32,1])
+  case 'pair':return fit([1094,0,s.half?-36:0],1090,631,[-.29,.19,1])
+  case 'single':return fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
   case 'gas':
    if(s.lens==='separator')return fit([tail+90,0,-30],408,286,[.44,.18,1])
-   if(s.lens==='connections')return s.layers.cells?fit([x+span/2,r,0],span*1.92,Math.max(226,ro*1.12),[-.056,.065,1]):fit([x+span/2,0,0],ro*3.5,ro*2.65,[-.9,.23,1])
+   if(s.lens==='connections')return s.layers.cells?fit([x+span/2,midR,0],span*1.87,Math.max(245,ro*1.18),[-.056,.065,1]):fit([x+span/2,0,0],ro*3.5,ro*2.65,[-.9,.23,1])
    return fit([1660,0,0],2470,798,[.38,.25,1])
   case 'heat':
    if(s.lens==='web')return fit([tail+46,0,0],685,592,[1,.15,.4])
    if(s.lens==='nozzle')return fit([nozzleX+56,0,0],704,604,[.86,.23,1])
    return fit([tail-58,0,0],891,685,[-.55,.23,1])
   case 'ejector':
-   if(s.lens==='sector')return fit([pack/2+lead/2,r+(s.idx===3?6:1),-4],pack*1.64,ro+20,[.09,.11,1])
+   if(s.lens==='sector')return fit([pack/2+lead/2,midR+(s.idx===3?6:1),-4],pack*1.64,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+27,r-5,0],244,182,[1,.62,.32])
-   if(s.lens==='ring')return fit([pack/2+lead/2,0,s.half?-40:0],668,570,[-1,.26,.55])
-   return fit([start+pack/2,r-9,-12],pack+260,ro+76,[.1,.14,1])
+   if(s.lens==='ring')return fit([pack/2+lead/2,0,s.half?-40:0],680,615,[-1,.26,.55])
+   return fit([start+pack/2,midR-9,-12],pack+260,ro+76,[.1,.14,1])
   case 'return':
    if(s.lens==='near')return fit([base+76,133,0],336,244,[.06,.085,1])
    if(s.lens==='split')return fit([stages[0].end+47,133,0],338,245,[.05,.082,1])
@@ -43,7 +43,7 @@ const preset=(s:State)=>{
    if(s.step===2)return fit([1660,0,0],2070,753)
    if(s.step===3)return fit([tail+22,0,0],816,645)
    return fit([1710,0,0],2470,895)
-  default:return s.pose==='iso'?fit([1215,-34,-32],3170,1650,[-.51,.31,1]):fit([end/2,0,0],end+230,1500)
+  default:return s.pose==='iso'?fit([1255,-25,-32],3140,1600,[-.41,.19,1]):fit([end/2,0,0],end+230,1500)
  }
 }
 function free(g:T.Object3D){
@@ -70,7 +70,7 @@ export default function Viewer({s}:{s:State}){
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
   const eco=/swiftshader|llvmpipe|software|warp/i.test(String(info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
   el.appendChild(renderer.domElement)
-  renderer.domElement.setAttribute('aria-label','FC110 四级环形燃料电池发动机三维视图')
+  renderer.domElement.setAttribute('aria-label','FC110 四级锥环燃料电池发动机三维视图')
   const trace=document.createElement('canvas')
   trace.style.pointerEvents='none';el.appendChild(trace)
   const pen=trace.getContext('2d')!
@@ -204,7 +204,7 @@ export default function Viewer({s}:{s:State}){
     pen.save();pen.font='600 '+scale+'px "Segoe UI","Microsoft YaHei",sans-serif'
     for(const [i,port] of headersFor(v.idx).entries()){
       if(!v.services[i])continue
-      const x=port.x+st.x,y=port.h+st.ri
+      const x=port.x+st.x,y=port.h+st.innerAt(port.x)
       const p=new T.Vector3(x,y,0).project(camera)
       const u=w*.5*(1+p.x),b=h*.5*(1-p.y)
       const sign=u<w/2?-1:1
@@ -232,7 +232,11 @@ export default function Viewer({s}:{s:State}){
     if(mode||v.lens==='wheel'&&old?.layers!==v.layers||v.lens==='connections'&&old?.layers.cells!==v.layers.cells||old?.pose!==v.pose||v.mode==='flow'&&old?.step!==v.step||old?.reset!==v.reset||old?.half!==v.half)orient(v)
     if(v.playing&&gas)time+=delta*.001*v.speed
     controls.update()
-    if(changed){renderer.render(scene,camera);portLegend(v,el.clientWidth,el.clientHeight);gas?.project(camera,el.clientWidth,el.clientHeight)}
+    if(changed){
+      const density=renderer.domElement.height*camera.zoom/(camera.top-camera.bottom)
+      for(const u of built.values())if(u.g.visible&&u.stack.visible)u.stack.setScaleDetail(density)
+      renderer.render(scene,camera);portLegend(v,el.clientWidth,el.clientHeight);gas?.project(camera,el.clientWidth,el.clientHeight)
+    }
     if(gas&&(changed||(v.playing&&now-paint>22))){
        gas.update(pen,time,el.clientWidth,el.clientHeight);paint=now
     }

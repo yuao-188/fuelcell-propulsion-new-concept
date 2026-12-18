@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX} from './design'
+import {base,tail,stages,heatEnd,fairingX,inletOffset} from './design'
 import {createMixer} from './mixer'
 import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts} from './circuit3d'
@@ -70,7 +70,7 @@ export function buildModule(i:number,half:boolean){
  const stack=createStack(i,half)
  stack.position.x=st.pack
  g.add(stack);g.position.x=st.start
- g.name=st.name+'环形电堆及前置混合器'
+ g.name=st.name+'锥环电堆及前置混合器'
  return {g,stack,duct,hood,foil}
 }
 // Only the flow from the last stack enters this exhaust duct.
@@ -85,7 +85,7 @@ export function tailDuct(half:boolean){
  return g
 }
 export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'join'='full'){
- const g=new T.Group(),{add,box,trim,deep,core,seam}=tooling(g,half)
+ const g=new T.Group(),{add,box,trim,deep,core,wall}=tooling(g,half)
  const start=extent==='heat'?stages[3].x:extent==='exit'?heatEnd:base
  const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[0].end+65:fairingX
  const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
@@ -97,12 +97,17 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
  const bronze=skin('#ba854b',.61,.32)
  add('一级自回流前弯外壁',[...arc(front,123.375,38,53.375),...arc(front,123.375,40,55.875).map(([x,r]):Pt=>[x,Math.max(70,r)]).reverse()],bronze)
  add('一级自回流前弯内壁',[...arc(front,124.12,17,19.88),...arc(front,124.12,15,17.88).reverse()],deep)
- box('一级回流隔壁',front,st.x,104.24,106.24,deep)
+ const floor=(x:number)=>st.ri-2+inletOffset(st,x-st.start)
+ const bend:Pt[]=[[front,floor(front)],...Array.from({length:49},(_,j):Pt=>{
+   const x=st.start+st.mixed+(st.pack-st.mixed)*j/48
+   return [x,floor(x)]
+ })]
+ wall('一级回流隔壁',bend,2,deep)
  const feed=ports.filter(p=>p.x>st.x&&p.x<st.end)
- g.add(sleeve(st.x,st.end,104.24,106.24,feed,half,deep,'一级短回流内圈'))
+ g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级锥形短回流壁',st.slope))
  for(const x of [front+44,st.x-32]){
    box('短回流密封环',x,x+4,70,72,trim)
-   box('回流外阀座',x,x+4,102,104.24,trim)
+   add('回流外阀座',[[x,floor(x)-2.24],[x,floor(x)],[x+4,floor(x+4)],[x+4,floor(x+4)-2.24]],trim)
  }
  add('短回流止回片',[[front+48,102],[front+49,104.24],[front+24,97],[front+23,96]],bronze)
  // The curved inlet to the return duct turns inside the second hot boundary.

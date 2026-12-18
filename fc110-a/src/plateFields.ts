@@ -4,20 +4,20 @@ import {headersFor} from './headers'
 
 export type V=[number,number,number]
 
-// A graphite plate's two ends have the same annular section. Nominal opening
-// width is radial, height circumferential (1.60 mm at the mean diameter).
-// The small change in height with radius preserves the two parallel side walls
-// of neighbouring wedge cells without closing the innermost lands.
+// Both tapered ends have the same radial stock. Opening width stays radial.
+// The angular extent is referenced to the middle of the generator, so that
+// the circumferential height there is 1.60 mm and follows the local radius
+// elsewhere on the cone.
 export function slotField(i:number) {
-  const {name,holes,span,r,ri,ro,width,height}=stages[i]
+  const {name,holes,span,midR,ri,ro,width,height}=stages[i]
   const breadth=ro-ri
   const edge=1.20, pitch=(breadth-2*edge)/holes, web=pitch-width
-  const halfAngle=height/(2*r)
+  const halfAngle=height/(2*midR)
   const port=headersFor(i)[1]
   const gallery=port.h+port.r+.75
   if(web<=0||gallery>=breadth/2)throw Error(name+'流道几何无效')
   // Retain a continuous seal around each circumferential gallery. The smooth
-  // local shoulders leave the central axial run and both end openings nominal.
+  // local shoulders leave the central sloping run and both end openings nominal.
   function land(x:number) {
     const d=Math.abs(Math.min(x,span-x)-port.x)
     const q=T.MathUtils.clamp((11.5-d)/8,0,1)
@@ -41,13 +41,13 @@ export function slotField(i:number) {
 // plate, including the two plates split by the section. The cut bores use
 // explicit floor, sidewall and opening geometry instead.
 export function apertureMap(i:number) {
-  const {width,holes}=stages[i]
+  const {width,holes,height}=stages[i]
   const {pitch}=slotField(i)
   const w=80,h=holes*32, pixels=new Uint8Array(w*h*4)
   for(let y=0;y<h;y++){
     const radial=width/2-Math.abs(((y+.5)/32)%1-.5)*pitch
     for(let x=0;x<w;x++){
-      const lateral=.8-Math.abs((x+.5)/w-.5)*2.4
+      const lateral=height*.5-Math.abs((x+.5)/w-.5)*2.4
       const depth=Math.min(lateral,radial)
       const c=depth>.13 ? 0x0c1922 : depth>.035?0x24343d : depth>0 ? 0x3f5560 :
           depth>-.036 ? 0x9cadaf : lateral<-.18 ? 0x2c3942 : 0x71828c

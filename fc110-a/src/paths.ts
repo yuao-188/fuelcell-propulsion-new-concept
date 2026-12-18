@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {State,stages,base,tail,end,palette} from './design'
+import {State,stages,base,tail,end,palette,inletOffset} from './design'
 import {mixerDims,profile} from './mixer'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
@@ -15,9 +15,13 @@ export function paths(s:State){
  const local=s.mode==='return'||s.step===1
  const {cold,hot,mix,exhaust}=palette
  if(s.step!==3){
-  const a=stages[0].end
-  if(s.step!==2)line(hot,[[a-20,128],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],[base+41,87],
-    ...samples(24,t=>[base+40-27*Math.sin(t*Math.PI),124-37*Math.cos(t*Math.PI)])])
+  const first=stages[0],a=first.end
+  if(s.step!==2)line(hot,[[a-20,128+first.liftAt(first.span-20)],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],
+    ...samples(10,t=>[a-16-t*(first.span-16),87+first.liftAt((1-t)*(first.span-16))/2]),
+    ...samples(15,t=>{
+      const u=first.pack-(.0625+.9375*t)*(first.pack-first.mixed)
+      return [base+u,87+inletOffset(first,u)/2]
+    }),[base+50,87],...samples(24,t=>[base+40-27*Math.sin(t*Math.PI),124-37*Math.cos(t*Math.PI)])])
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const prop=(side:number)=>samples(24,t=>{
@@ -36,14 +40,15 @@ export function paths(s:State){
     const next=i===3?null:mixerDims(i+1)
     const through=next?(next.inMid+next.inLow)/2:158
     for(const exit of !i&&s.step!==2?[128,through]:[through]){
-      const path=samples(26,t=>{
-        const p=profile(d,d.mixed+t*d.diffuser)
-        return [x+65+t*d.diffuser,lerp(p.inner,p.outer,.5+(exit-d.r)/(d.ro-d.ri-4.6)*t*t*(3-2*t))]
+      const path=samples(40,t=>{
+        const u=d.mixed+t*(d.pack-d.mixed),p=profile(d,u)
+        const q=Math.min(1,(u-d.mixed)/d.diffuser)
+        return [d.start+u,lerp(p.inner,p.outer,.5+(exit-d.r)/(d.ro-d.ri-2.4)*q*q*(3-2*q))]
       })
-      if(d.pack>d.mixed+d.diffuser+.001)path.push([d.x,exit])
-      if(!last)path.push([d.end-52,exit])
+      const stream=(beforeEnd:number):Pt=>[d.end-beforeEnd,exit+beforeEnd*d.slope]
+      if(!last)path.push(stream(d.span-14),stream(d.span*.5),stream(52))
       line(mix,path)
-      if(!last)line(hot,[[d.end-52,exit],[d.end-36,exit],[d.end-20,exit],...(exit===128?[]:[[d.end,exit] as Pt])])
+      if(!last)line(hot,exit===128?[stream(52),stream(36),stream(20)]:[stream(52),stream(36),stream(20),stream(0)])
     }
   }
  }
