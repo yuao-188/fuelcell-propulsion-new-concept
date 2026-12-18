@@ -19,15 +19,15 @@ const preset=(s:State)=>{
    if(s.lens==='wheel')return s.layers.motor?fit([436,0,0],612,490,[-.33,.17,1]):fit([535,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
    return fit([350,0,0],1300,1530,[.87,.26,1])
-  case 'pair':return fit([1094,0,s.half?-36:0],1090,631,[-.29,.19,1])
+  case 'pair':return fit([1094,0,s.half?-36:0],1110,665,[-.29,.19,1])
   case 'single':return fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
   case 'gas':
    if(s.lens==='separator')return fit([tail+90,0,-30],408,286,[.44,.18,1])
    if(s.lens==='connections')return s.layers.cells?fit([x+span/2,midR,0],span*1.87,Math.max(245,ro*1.18),[-.056,.065,1]):fit([x+span/2,0,0],ro*3.5,ro*2.65,[-.9,.23,1])
    return fit([1660,0,0],2470,798,[.38,.25,1])
   case 'heat':
-   if(s.lens==='web')return fit([tail+46,0,0],685,592,[1,.15,.4])
-   if(s.lens==='nozzle')return fit([nozzleX+56,0,0],704,604,[.86,.23,1])
+   if(s.lens==='web')return fit([tail+46,0,0],720,660,[1,.15,.4])
+   if(s.lens==='nozzle')return fit([nozzleX+56,0,0],735,656,[.86,.23,1])
    return fit([tail-58,0,0],891,685,[-.55,.23,1])
   case 'ejector':
    if(s.lens==='sector')return fit([pack/2+lead/2,midR+(s.idx===3?6:1),-4],pack*1.64,ro+20,[.09,.11,1])
@@ -204,7 +204,8 @@ export default function Viewer({s}:{s:State}){
     pen.save();pen.font='600 '+scale+'px "Segoe UI","Microsoft YaHei",sans-serif'
     for(const [i,port] of headersFor(v.idx).entries()){
       if(!v.services[i])continue
-      const x=port.x+st.x,y=port.h+st.innerAt(port.x)
+      const x=port.x+st.x, depth=st.ro-st.ri-port.h
+      const y=port.h>depth?st.outerAt(port.x)-depth:st.innerAt(port.x)+port.h
       const p=new T.Vector3(x,y,0).project(camera)
       const u=w*.5*(1+p.x),b=h*.5*(1-p.y)
       const sign=u<w/2?-1:1

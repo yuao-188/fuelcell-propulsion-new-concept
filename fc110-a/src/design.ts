@@ -1,32 +1,36 @@
 // Distances in mm from the nose. The reference report starts at the first inlet.
 export const fanD=1200, base=654, tail=base+1894.88, heatEnd=tail+100, nozzleX=heatEnd, fairingX=tail+150, end=nozzleX+115
-// Keep the existing exit diameters and axial interfaces. The plate
-// radial span stays uniform along the generator.
-export const coneAngle=4
-const slope=Math.tan(coneAngle*Math.PI/180)
+// Only the outer generator is enlarged. The bore, port sleeve and axial
+// interfaces retain their previous dimensions along the entire stack.
+export const outerScale=1.10, innerAngle=4
+const slope=Math.tan(innerAngle*Math.PI/180), outerSlope=slope*outerScale
+export const outerAngle=Math.atan(outerSlope)*180/Math.PI
 export const labels=['一级','二级','三级','四级']
 export const shortFraction=.4462
 export const stages=labels.map((name,i)=>{
  const start=base+[0,462.15,880.44,1368.67][i]
  const x=base+[190.19,625.13,1044.68,1574.29][i]
  const back=base+[462.15,880.44,1368.67,1894.88][i]
- const ri=i?74:106.24,ro=[385.08,397.81,416.67,444][i]*.5
+ const ri=i?74:106.24,ro=[385.08,397.81,416.67,444][i]*.5*outerScale
  const span=back-x, rise=slope*span
  const liftAt=(u:number)=>slope*(span-u)
- const innerAt=(u:number)=>ri+liftAt(u), outerAt=(u:number)=>ro+liftAt(u)
- const frontRi=innerAt(0),frontRo=outerAt(0),midR=(ri+ro+rise)/2
+ const outerLiftAt=(u:number)=>outerSlope*(span-u),outerRise=outerLiftAt(0)
+ const innerAt=(u:number)=>ri+liftAt(u), outerAt=(u:number)=>ro+outerLiftAt(u)
+ const radialAt=(u:number,f:number)=>innerAt(u)+(outerAt(u)-innerAt(u))*f
+ const frontRi=innerAt(0),frontRo=outerAt(0),midR=radialAt(span/2,.5)
  const lead=i?0:40, diffuser=[85.19,82.98,84.24,92.90][i]
- return {name,x,start,ri,ro,r:(ri+ro)/2,span,slope,rise,frontRi,frontRo,midR,liftAt,innerAt,outerAt,end:back,pack:x-start,
+ return {name,x,start,ri,ro,r:(ri+ro)/2,span,slope,rise,frontRi,frontRo,midR,liftAt,innerAt,outerAt,outerLiftAt,outerSlope,outerRise,radialAt,end:back,pack:x-start,
   nominal:[271.96,255.31,323.98,320.58][i],holes:[32,46,61,66][i],n:[446,407,421,442][i],
   width:[2.427,2.444,1.982,2.018][i],height:1.6,slot:[7.02,8.94,12.82,13.74][i],
   lead,diffuser,throat:lead+45,mixed:lead+65}
 })
 // From the mixer outlet to the plate: zero slope at the mixing tube,
 // tangent to the sloping bore at the stack face. Shared with the return liner.
-export function inletOffset(d:typeof stages[number],x:number){
+export function inletOffset(d:typeof stages[number],x:number,outer=false){
  const length=d.pack-d.mixed, t=Math.max(0,Math.min(1,(x-d.mixed)/length))
- return d.rise*t*t*(3-2*t)+d.slope*length*t*t*(1-t)
+ return (outer?d.outerSlope:d.slope)*t*t*(d.span*(3-2*t)+length*(1-t))
 }
+export const exhaustR=stages[3].ro
 export const largestStackD=Math.max(...stages.map(d=>2*d.frontRo))
 export const clampRise=1.35
 export const envelopeD=largestStackD+2*clampRise

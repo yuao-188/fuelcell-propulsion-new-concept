@@ -30,8 +30,10 @@ export function paths(s:State){
     })
     const track=prop(0)
     const inlet=track[0][1]
-    const outer=224+i*6
-    line(cold,[[i?x-228:base-92,i?outer:inlet],[x-62,i?outer-4:inlet],[x-14,inlet+1],...track])
+    // Follow the enlarged upstream skin without clipping it before the lip.
+    const prev=stages[i-1]
+    const approach=(dx:number)=>prev?prev.outerAt(prev.span-dx)+(inlet-prev.ro)+dx*.025:inlet
+    line(cold,[[i?x-228:base-92,approach(228)],[x-62,approach(62)],[x-14,approach(14)],...track])
     line(hot,prop(1))
     const last=local&&i===1
     for(const y of [(d.hi+d.split)/2,(d.lo+d.split)/2])
@@ -40,12 +42,13 @@ export function paths(s:State){
     const next=i===3?null:mixerDims(i+1)
     const through=next?(next.inMid+next.inLow)/2:158
     for(const exit of !i&&s.step!==2?[128,through]:[through]){
+      const fraction=(exit-d.ri-1.2)/(d.ro-d.ri-2.4)
       const path=samples(40,t=>{
         const u=d.mixed+t*(d.pack-d.mixed),p=profile(d,u)
         const q=Math.min(1,(u-d.mixed)/d.diffuser)
-        return [d.start+u,lerp(p.inner,p.outer,.5+(exit-d.r)/(d.ro-d.ri-2.4)*q*q*(3-2*q))]
+        return [d.start+u,lerp(p.inner,p.outer,.5+(fraction-.5)*q*q*(3-2*q))]
       })
-      const stream=(beforeEnd:number):Pt=>[d.end-beforeEnd,exit+beforeEnd*d.slope]
+      const stream=(beforeEnd:number):Pt=>[d.end-beforeEnd,d.radialAt(d.span-beforeEnd,fraction)+1.2*(1-2*fraction)]
       if(!last)path.push(stream(d.span-14),stream(d.span*.5),stream(52))
       line(mix,path)
       if(!last)line(hot,exit===128?[stream(52),stream(36),stream(20)]:[stream(52),stream(36),stream(20),stream(0)])

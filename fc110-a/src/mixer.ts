@@ -16,7 +16,8 @@ export function mixerDims(i:number){
  const hotGap=(hotArea/PI)/(2*r-slot)
  const lo=r-(hotGap+slot)/2,hi=r+(hotGap+slot)/2
  const inLow=[144,149,74,74][i],inMid=i?stages[i-1].ro-1.25:178
- const inHigh=[209,214,222,234][i]
+ // Reference the cold lip to the upstream rim, keeping the radial entry gap.
+ const inHigh=i?stages[i-1].ro+[0,21.46,23.095,25.665][i]:209
  return {...d,lo,hi,inLow,inMid,inHigh,split:hi-slot}
 }
 type Dimensions=ReturnType<typeof mixerDims>
@@ -31,8 +32,10 @@ export function profile(d:Dimensions,x:number,w=0){
    return {inner:lo+delta,outer:hi+delta,divider:split+delta}
  }
  // Round the inlet and outlet of each diffuser whilst preserving its length.
- const u=ease((x-mixed)/d.diffuser), lift=inletOffset(d,x)
- return {inner:lerp(lo,d.ri+1.2,u)+lift,outer:lerp(hi,d.ro-1.2,u)+lift,divider:d.r+lift}
+ const u=ease((x-mixed)/d.diffuser)
+ const inner=lerp(lo,d.ri+1.2,u)+inletOffset(d,x)
+ const outer=lerp(hi,d.ro-1.2,u)+inletOffset(d,x,true)
+ return {inner,outer,divider:(inner+outer)/2}
 }
 type Part='whole'|'sector'|'lobes'
 type Rim=(x:number,w:number)=>number

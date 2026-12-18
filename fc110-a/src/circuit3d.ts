@@ -117,8 +117,11 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      if(!includes(i))continue
      const port=headersFor(i)[k], x=ports.find(p=>p.level===i&&p.service===k)!.x
      // A radial drill and its corner header can lie 12 mm apart axially.
-     // Evaluate the conical inner surface at each of the two stations.
-     const rootR=s.innerAt(x-s.x), hX=s.x+port.x, hR=s.innerAt(port.x)+port.h
+     // Header heights use the aft section as their datum. Preserve each
+     // gallery's setback from its own wall as the two cone angles diverge.
+     const aftWidth=s.ro-s.ri, outer=port.h>aftWidth/2
+     const headerAt=(u:number)=>outer?s.outerAt(u)-(aftWidth-port.h):s.innerAt(u)+port.h
+     const rootR=s.innerAt(x-s.x), hX=s.x+port.x, hR=headerAt(port.x)
      const ra=k?r+size-.9:17.4
      stem(x,a,ra,57,t.bore,color)
      if(k)shaft(x-4.65,x+4.65,r,a,size+.52,color,22)
@@ -140,13 +143,13 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      // Reach the recessed socket (+0.36 mm) even on the uphill edge.
      const shoulder=rootR+.36+(nozzleR+.28)*s.slope+.10
      stem(x,a,i===0?rootR-.50:seat,shoulder,nozzleR+.28,steel,32)
-     if(port.h>(s.ro-s.ri)/2){
+     if(outer){
        const sg=Math.sign(hX-x)
        const at=(dx:number,depth:number)=>{
          const px=x+sg*dx
-         return P(px,s.innerAt(px-s.x)+port.h-depth,a)
+         return P(px,headerAt(px-s.x)-depth,a)
        }
-       stem(x,a,shoulder,rootR+port.h-7,nozzleR,color)
+       stem(x,a,shoulder,headerAt(x-s.x)-7,nozzleR,color)
        line([at(0,7),at(0,4),at(1.3,1.4),at(4,0),P(hX,hR,a)],nozzleR,color)
      }else stem(x,a,shoulder,hR,nozzleR,color)
      ring(hX,hR,port.r,color,cut,384)
@@ -155,14 +158,19 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
 
  if(!local){
    id=4
-   const coldBank=tail+66,hotBank=tail+25,outerR=210,innerR=81
+   const ductR=stages[stages.length-1].ro, skinR=ductR+6
+   const coldBank=inletPorts[0].x,hotBank=coreExits[0].x,outerR=ductR-12,innerR=81
+   // Preserve header-to-hoop socket clearance at both edges. Only the
+   // radial pitch changes; both tiers, their twelve feeds and bores stay put.
+   const firstR=innerR+15, pitch=(outerR-16-firstR)/7
+   const hoopR=(j:number)=>firstR+j*pitch
    // One outer LH2 distributor, one inner GH2 collector. The radial manifolds
    // alternate in azimuth. Adjacent 30-degree bays are fed in parallel.
    ring(coldBank,outerR,5.6,liquid,half,336)
    ring(hotBank,innerR,5.4,feed,half)
    // Eight interleaved hoops in two axial planes keep a clear frontal pitch.
    const shades=['#278c84','#537c9e','#348e99','#636bb6','#5082ae','#6961b7','#6678b4','#7959bb']
-   for(let j=0;j<8;j++)ring(j%2?coldBank:hotBank,96+14*j,2.65,shades[j],half,288)
+   for(let j=0;j<8;j++)ring(j%2?coldBank:hotBank,hoopR(j),2.65,shades[j],half,288)
    for(let j=0;j<(half?6:12);j++){
      const a=15+30*j, isCold=(j%2===0)
      const anchor=isCold?outerR:innerR, color=isCold?liquid:feed
@@ -170,14 +178,14 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      shaft(hotBank,coldBank,anchor,a,4.12,color)
      ferrule(P((hotBank+coldBank)/2,anchor,a),X,4.12,1.5)
      for(const [side,x] of [hotBank,coldBank].entries()){
-       const low=96+side*14,high=low+84
+       const low=hoopR(side),high=hoopR(side+6)
        const tip=(isCold?low-3:high+3)
        stem(x,a,anchor,tip,3.72,color)
        stem(x,a,tip,tip+(isCold?-1:1),3.75,steel,16,3.26)
        const pinch=anchor+(isCold?-8:8)
        ferrule(P(x,pinch,a),ve(a),3.72,.94)
        for(let u=0;u<4;u++){
-         const branch=low+u*28
+         const branch=hoopR(side+2*u)
          stem(x,a,branch-3.5,branch+3.5,4.18,color)
          for(const delta of [-3.55,3.05])stem(x,a,branch+delta,branch+delta+.58,4.31,steel)
        }
@@ -190,14 +198,14 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
    }
    // Vacuum-jacketed inlet passing through the short exhaust duct into the outer header.
    const {x:inlet,a:clock}=inletPorts[0]
-   stem(inlet,clock,outerR,265,4.35,liquid)
-   stem(inlet,clock,216,250.8,6.42,steel,24)
-   stem(inlet,clock,217,220,7.8,deep)
-   stem(inlet,clock,244,250,6.52,liquid)
-   stem(inlet,clock,250,252,8.9,deep,26)
-   stem(inlet,clock,252,257,8.1,polish,6)
-   stem(inlet,clock,262.6,265,5,steel,22)
-   stem(inlet,clock,265,265.15,3.55,voidColor)
+   stem(inlet,clock,outerR,skinR+15,4.35,liquid)
+   stem(inlet,clock,ductR-6,skinR+.8,6.42,steel,24)
+   stem(inlet,clock,ductR-5,ductR-2,7.8,deep)
+   stem(inlet,clock,ductR,skinR,6.52,liquid)
+   stem(inlet,clock,skinR,skinR+2,8.9,deep,26)
+   stem(inlet,clock,skinR+2,skinR+7,8.1,polish,6)
+   stem(inlet,clock,skinR+12.6,skinR+15,5,steel,22)
+   stem(inlet,clock,skinR+15,skinR+15.15,3.55,voidColor)
    // Collected gas discharges into the pressure reducer and motive injector.
    const {x:outlet,a:feedAngle}=coreExits[0]
    stem(outlet,feedAngle,innerR,43,4.42,feed)

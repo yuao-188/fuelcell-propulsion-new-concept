@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX,inletOffset} from './design'
+import {base,tail,stages,heatEnd,fairingX,inletOffset,exhaustR} from './design'
 import {createMixer} from './mixer'
 import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts} from './circuit3d'
@@ -77,10 +77,10 @@ export function buildModule(i:number,half:boolean){
 export function tailDuct(half:boolean){
  const g=new T.Group(),{box,steel,trim,deep,seam,rivets}=tooling(g,half)
  g.name='末级换热段筒壁'
- g.add(sleeve(tail,heatEnd,222,228,inletPorts,half,steel,'换热段与液氢接管密封套'))
+ g.add(sleeve(tail,heatEnd,exhaustR,exhaustR+6,inletPorts,half,steel,'换热段与液氢接管密封套'))
  for(const x of [tail+1,heatEnd-7]){
-   seam(x,228)
-   rivets(x+3,231.2,36)
+   seam(x,exhaustR+6)
+   rivets(x+3,exhaustR+9.2,36)
  }
  return g
 }

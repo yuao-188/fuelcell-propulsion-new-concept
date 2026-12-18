@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {stages} from './design'
 import {headersFor,sectors,nozzleR} from './headers'
-import {Surface,slotField,apertureMap,type V} from './plateFields'
+import {Surface,slotField,apertureMap,textureSpan,type V} from './plateFields'
 
 const silver='#b7c9d2', highlights='#deeaee', graphite='#35454f', dark='#172731', steel='#748c98'
 const tau=Math.PI*2
@@ -25,21 +25,22 @@ function relief(){
 // All coordinates in the stack are local, x=0 at its front face. The axial
 // section cuts two actual cooling rows through the full active length.
 export function createStack(i:number,half:boolean) {
- const {ri,ro,n,name,holes,span,width,height,rise,midR,innerAt,liftAt,slope}=stages[i]
+ const {ri,ro,n,name,holes,span,width,height,rise,outerRise,midR,innerAt,liftAt,outerLiftAt,slope}=stages[i]
  // Radii in the machining profiles use the trailing plane as their datum.
  // All offsets are radial; changing x never scales the webs or the grooves.
  const at=(x:number,r:number,t:number):V=>{
-   const local=r+liftAt(x)
+   // Offsets are measured from whichever wall the rim or skin follows.
+   const local=r+(r<(ri+ro)/2?liftAt(x):outerLiftAt(x))
    return [x,local*Math.cos(t),-local*Math.sin(t)]
  }
- const h=slotField(i),{breadth,halfAngle,edge,rows,stations,throat}=h
+ const h=slotField(i),{breadth,breadthAt,halfAngle,edge,rows,stations,throat}=h
  const root=new T.Group()
  root.name=name+' · 整体锥环电堆'
- root.userData={packCount:1,cellsPerPack:n,channelCountPerCell:holes,channelLength:Math.hypot(span,rise),axialLength:span,
+ root.userData={packCount:1,cellsPerPack:n,channelCountPerCell:holes,channelLength:Math.hypot(span,(rise+outerRise)/2),axialLength:span,
    nominalWidth:width,nominalHeight:height,clearAreaMm2:n*holes*width*height}
  const {cells,lands}=sectors(i)
  const fine=new Surface(),coarse=new Surface()
- const end=new Surface(),body=new Surface(),trim=new Surface(),cut=new Surface()
+ const ends=[new Surface(),new Surface()],body=new Surface(),trim=new Surface(),cut=new Surface()
 
  // A slight two-sided rebate catches the light along each graphite plate.
  // Axial edges remain within the documented inner and outer radii.
@@ -53,8 +54,9 @@ export function createStack(i:number,half:boolean) {
    const da=(b-a)/(v-u)
    if(da<2*halfAngle)throw Error(name+'周向排布过密')
    const theta=(f:number)=>a+(f-u)*da
-   const tex=(f:number)=>.5+(f-.5)*da*midR/2.4
+   const tex=(f:number)=>.5+(f-.5)*da*midR/textureSpan
    for(const x of [0,span]){
+     const end=ends[x?1:0]
      // The two half slots adjacent to the cut are modelled as open ends.
      const k=half&&u===.5?.5+halfAngle/da:u
      const j=half&&v===.5?.5-halfAngle/da:v
@@ -174,8 +176,7 @@ export function createStack(i:number,half:boolean) {
    // The four annular headers sit only in the relieved margins. Small polished
    // liners stay visible when the reaction-gas overlay is switched off.
    for(const outer of [false,true]){
-     const y=(h:number)=>outer?breadth-h:h
-     const V2=(x:number,d:number)=>new T.Vector2(x,y(d))
+     const V2=(x:number,d:number)=>new T.Vector2(x,outer?breadthAt(x)-d:d)
      const polygon=(g:Surface,profile:T.Vector2[],holes:T.Vector2[][],col:string)=>{
        const triangles=T.ShapeUtils.triangulateShape(profile,holes)
        const points=[...profile,...holes.flat()].map(u=>g.vertex(p(u.x,u.y),col))
@@ -193,9 +194,12 @@ export function createStack(i:number,half:boolean) {
      for(const c of headersFor(i).filter(t=>(t.h>breadth/2)===outer)){
        // Cancel the conical lift across the aperture itself. The gallery and
        // its seat then have the same circular section in the global XY plane.
+       // Header h is specified at the rear plane. Preserve its distance from
+       // the corresponding wall at the port's own station.
+       const centerHeight=c.h+(outer?breadthAt(c.x)-breadth:0)
        const circle=(k:number,r:number)=>{
          const t=tau*k/40, dx=r*Math.cos(t)
-         return new T.Vector2(c.x+dx,c.h+r*Math.sin(t)+dx*slope)
+         return new T.Vector2(c.x+dx,centerHeight+r*Math.sin(t)+dx*slope)
        }
        openings.push(Array.from({length:40},(_,j)=>circle(j,c.r+.53)))
        const pt=(j:number,d:number,z=0):V=>{const w=circle(j,d);return [w.x,(innerAt(w.x)+w.y)*sign,z]}
@@ -216,10 +220,11 @@ export function createStack(i:number,half:boolean) {
  const bevels=fine.add(root,'石墨叠片倒角',.43,.38)
  const filtered=coarse.add(root,'周向叠片远景',.40,.43,relief())
  filtered.visible=false
- end.add(root,'前后端面 · '+holes+' 排冷却孔',.30,.46,apertureMap(i))
+ ends[0].add(root,'前端面 · '+holes+' 排冷却孔',.30,.46,apertureMap(i,0))
+ ends[1].add(root,'后端面 · '+holes+' 排冷却孔',.30,.46,apertureMap(i,span))
  if(half)cut.add(root,'轴向半剖 · 沿母线贯通冷却流道',.25,.45)
  return Object.assign(root,{setScaleDetail(pxPerMM:number){
-    bevels.visible=pxPerMM*(ro+rise*.5)*tau*.95/n>6
+    bevels.visible=pxPerMM*(ro+outerRise*.5)*tau*.95/n>6
     filtered.visible=!bevels.visible
  }})
 }

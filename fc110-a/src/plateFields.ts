@@ -4,18 +4,20 @@ import {headersFor} from './headers'
 
 export type V=[number,number,number]
 
-// Both tapered ends have the same radial stock. Opening width stays radial.
+// The two wall tapers differ. Hold slot widths in millimetres and allow only
+// the webs to absorb the change in radial pitch at each axial station.
 // The angular extent is referenced to the middle of the generator, so that
 // the circumferential height there is 1.60 mm and follows the local radius
 // elsewhere on the cone.
 export function slotField(i:number) {
-  const {name,holes,span,midR,ri,ro,width,height}=stages[i]
+  const {name,holes,span,midR,ri,ro,width,height,innerAt,outerAt}=stages[i]
   const breadth=ro-ri
-  const edge=1.20, pitch=(breadth-2*edge)/holes, web=pitch-width
+  const breadthAt=(x:number)=>outerAt(x)-innerAt(x)
+  const edge=1.20
   const halfAngle=height/(2*midR)
   const port=headersFor(i)[1]
   const gallery=port.h+port.r+.75
-  if(web<=0||gallery>=breadth/2)throw Error(name+'流道几何无效')
+  if(gallery>=breadth/2)throw Error(name+'流道几何无效')
   // Retain a continuous seal around each circumferential gallery. The smooth
   // local shoulders leave the central sloping run and both end openings nominal.
   function land(x:number) {
@@ -23,31 +25,37 @@ export function slotField(i:number) {
     const q=T.MathUtils.clamp((11.5-d)/8,0,1)
     return edge+(gallery-edge)*q*q*(3-2*q)
   }
+  const pitchAt=(x:number)=>(breadthAt(x)-2*land(x))/holes
+  const pitch=pitchAt(span/2),web=pitch-width
   const throat=(x:number,u:number)=>{
-    const margin=land(x)
-    return margin+(breadth-2*margin)*u
+    if(u===0)return land(x)
+    if(u===1)return breadthAt(x)-land(x)
+    const centre=Math.floor(u*holes)+.5
+    return land(x)+pitchAt(x)*centre+(u*holes-centre)*pitch
   }
   const sub=[0,2.5,3.5,4.5,5,5.5,6.5,7.5,8.5,9.5,10.5,14,17.5,18.5,19.5,20.5,21.5,22.5,23.5,24.5,25.5]
   const stations=[...sub,...sub.map(x=>span-x).reverse()]
+  if(stations.some(x=>pitchAt(x)<=width))throw Error(name+'冷却孔间距不足')
   const rows=Array.from({length:holes},(_,j)=>{
     const middle=(j+.5)/holes, half=width/(2*pitch*holes)
     return {low:middle-half,high:middle+half}
   })
-  return {breadth,edge,pitch,web,halfAngle,land,throat,stations,rows}
+  return {breadth,breadthAt,edge,pitch,pitchAt,web,halfAngle,land,throat,stations,rows}
 }
 
 // Repeating mipmapped mouth pattern prevents tens of thousands of narrow
 // apertures from aliasing as the user zooms out. UV scaling is per individual
 // plate, including the two plates split by the section. The cut bores use
 // explicit floor, sidewall and opening geometry instead.
-export function apertureMap(i:number) {
+export const textureSpan=2.8
+export function apertureMap(i:number,xEnd:number) {
   const {width,holes,height}=stages[i]
-  const {pitch}=slotField(i)
+  const pitch=slotField(i).pitchAt(xEnd)
   const w=80,h=holes*32, pixels=new Uint8Array(w*h*4)
   for(let y=0;y<h;y++){
     const radial=width/2-Math.abs(((y+.5)/32)%1-.5)*pitch
     for(let x=0;x<w;x++){
-      const lateral=height*.5-Math.abs((x+.5)/w-.5)*2.4
+      const lateral=height*.5-Math.abs((x+.5)/w-.5)*textureSpan
       const depth=Math.min(lateral,radial)
       const c=depth>.13 ? 0x0c1922 : depth>.035?0x24343d : depth>0 ? 0x3f5560 :
           depth>-.036 ? 0x9cadaf : lateral<-.18 ? 0x2c3942 : 0x71828c
