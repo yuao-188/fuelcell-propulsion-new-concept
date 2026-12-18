@@ -1,0 +1,35 @@
+.b4-projection{
+ position:absolute;inset:60px 4% 80px;display:flex;align-items:center;justify-content:center;
+ gap:6%;container-type:size;font-variant-numeric:tabular-nums
+}
+.b4-projection svg{display:block;width:min(61cqw,100cqh);height:100%;min-width:0}
+.b4-projection .bp-read{width:clamp(210px,26cqw,325px);flex:none;font-size:clamp(14px,1.65cqw,19px);color:#41616a}
+.b4-projection .bp-title{font-weight:650;letter-spacing:.04em}
+.b4-projection .bp-amount{font-size:clamp(35px,5.4cqw,72px);line-height:1.2;font-weight:650;letter-spacing:-.02em;color:#106964}
+.b4-projection .bp-amount small{font-size:.51em;font-weight:500;letter-spacing:0}
+.b4-projection .bp-percent strong{color:#12665f}
+.b4-projection .bp-key{margin:clamp(8px,3.6cqh,22px) 0;padding:clamp(8px,3cqh,20px) 0;display:grid;gap:clamp(6px,2cqh,15px);border-block:1px solid #cbdedf}
+.b4-projection .bp-key div{display:flex;align-items:center;gap:.6em;line-height:1.38}
+.b4-projection .bp-key b{margin-left:auto;color:#163f4a;font-weight:620}
+.b4-projection .bp-key i{background:#54b2ad;width:.8em;height:.8em;border-radius:3px;border:1px solid #147d7836}
+.b4-projection .bp-key div:nth-child(2) i{background:#d9a259}
+.b4-projection .bp-key div:nth-child(3) i{background:#465e6a}
+.b4-projection .bp-key div:nth-child(4) i{background:#134c53;height:2px}
+.b4-projection .bp-note{font-size:.9em;line-height:1.7;color:#55717a}
+@container (max-height:345px){
+ .b4-projection .bp-read{font-size:14px}
+ .b4-projection .bp-amount{font-size:32px}
+ .b4-projection .bp-key{margin:8px 0;padding:8px 0;gap:6px}
+}
+@container (max-width:535px){
+ .b4-projection .bp-read{width:155px;font-size:12px}
+ .b4-projection .bp-key{margin:9px 0;padding:9px 0;gap:7px}
+ .b4-projection .bp-note{font-size:11px}
+ .b4-projection .bp-amount{font-size:28px}
+ .b4-projection .bp-dim text,.b4-projection .bp-dim rect{display:none}
+}
+@container (max-height:242px){
+ .b4-projection .bp-note{display:none}
+ .b4-projection .bp-key{margin:6px 0;padding:6px 0;gap:4px;border-bottom:none}
+}
+@media(max-width:650px){.b4-projection{inset:55px 2% 69px;gap:3%}}

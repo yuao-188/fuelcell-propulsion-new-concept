@@ -1,0 +1,168 @@
+import * as THREE from 'three'
+import {stages} from './design'
+
+const PI=Math.PI, COUNT=24
+const clip=(u:number)=>Math.max(0,Math.min(1,u))
+const ease=(u:number)=>{u=clip(u); return u*u*(3-2*u)}
+const lerp=(a:number,b:number,u:number)=>a+(b-a)*u
+// The cut at θ=0 passes through the neutral line of the foil.
+const lobe=(theta:number)=>Math.sin(COUNT*theta)
+
+// A single annular splitter. Additional hot gas goes through the same
+// annulus after deleting the two bleed paths. Centre the combined aperture.
+export function mixerDims(i:number){
+ const d=stages[i], {r,slot}=d
+ const hotArea=[12948,16022,22620*(.582+.7223)/.8217,26688*(.582+.7223+1.0199)/.9392][i]
+ const hotGap=(hotArea/PI)/(2*r-slot)
+ const lo=r-(hotGap+slot)/2,hi=r+(hotGap+slot)/2
+ const inLow=[144,149,74,74][i],inMid=i?stages[i-1].ro-1.25:178
+ const inHigh=[209,214,222,234][i]
+ return {...d,lo,hi,inLow,inMid,inHigh,split:hi-slot}
+}
+type Dimensions=ReturnType<typeof mixerDims>
+export function profile(d:Dimensions,x:number,w=0){
+ const {lo,hi,split,throat,mixed,lead}=d
+ if(x<throat){
+   const t=ease((x-lead)/45), delta=8*w*ease((x-lead-5)/40)
+   return {inner:lerp(d.inLow,lo,d.inLow===149?ease((x-7)/38):t)+delta,outer:lerp(d.inHigh,hi,t)+delta,divider:lerp(d.inMid,split,t)+delta}
+ }
+ if(x<mixed){
+   const delta=8*w*(1-ease((x-throat)/20))
+   return {inner:lo+delta,outer:hi+delta,divider:split+delta}
+ }
+ // Round the inlet and outlet of each diffuser whilst preserving its length.
+ const u=ease((x-mixed)/d.diffuser)
+ return {inner:lerp(lo,d.ri+2.3,u),outer:lerp(hi,d.ro-2.3,u),divider:d.r}
+}
+type Part='whole'|'sector'|'lobes'
+type Rim=(x:number,w:number)=>number
+type Strip={positions:number[],indices:number[],uv:number[]}
+const geometry=():Strip=>({positions:[],indices:[],uv:[]})
+function point(g:Strip,x:number,r:number,t:number){
+  g.positions.push(x,r*Math.cos(t),r*Math.sin(t))
+  g.uv.push(x/205.62,t/(2*PI))
+}
+function face(g:Strip,a:number,b:number,c:number,d:number,flip:boolean){
+  if(flip)g.indices.push(a,c,b,a,d,c)
+  else g.indices.push(a,b,c,a,c,d)
+}
+function finish(g:Strip){
+  const x=new THREE.BufferGeometry()
+  x.setAttribute('position',new THREE.Float32BufferAttribute(g.positions,3))
+  x.setAttribute('uv',new THREE.Float32BufferAttribute(g.uv,2))
+  x.setIndex(g.indices)
+  x.computeVertexNormals()
+  return x
+}
+// Faint circumferential tool tracks. The mip chain keeps distant views stable.
+function satin(){
+  const pixels=new Uint8Array(1024*4)
+  let seed=37
+  for(let i=0;i<1024;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const t=232+(seed>>>28)+Math.round(4*Math.sin(.18*i))
+    pixels.set([t,t,t,255],4*i)
+  }
+  const tex=new THREE.DataTexture(pixels,1024,1)
+  tex.generateMipmaps=true
+  tex.magFilter=THREE.LinearFilter
+  tex.minFilter=THREE.LinearMipmapLinearFilter
+  tex.anisotropy=4
+  tex.needsUpdate=true
+  return tex
+}
+
+export function createMixer(i:number,half:boolean,part:Part='whole'){
+  const d=mixerDims(i), group=new THREE.Group()
+  group.name=stages[i].name+' · 24 瓣环形引射器'
+  group.userData={...d,part}
+  const cut=half||part!=='whole'
+  const from=part==='lobes'?-PI/8:part==='sector'?-PI/144:half?-PI:0
+  const to=part==='lobes'?PI/8:cut?0:2*PI
+  const waves=Math.ceil((to-from)*COUNT/(2*PI))
+  const angle=(k:number,n:number)=>from+(to-from)*k/n
+  const metal=(color:string,m:number,r:number)=>{
+    const mat=new THREE.MeshStandardMaterial({color,metalness:m,roughness:r,side:THREE.DoubleSide})
+    if(part==='sector'){mat.emissive.copy(mat.color);mat.emissiveIntensity=.095}
+    mat.userData.keepColor=true
+    return mat
+  }
+  const add=(name:string,g:Strip,m:THREE.Material,parent=group)=>{
+    if(!g.indices.length)return
+    const mesh=new THREE.Mesh(finish(g),m)
+    mesh.name=name
+    parent.add(mesh)
+  }
+
+  function skin(g:Strip,xs:number[],f:Rim,n:number,flip=false){
+    const offset=g.positions.length/3
+    for(let j=0;j<xs.length;j++){
+      for(let k=0;k<=n;k++){
+        const t=angle(k,n)
+        point(g,xs[j],f(xs[j],lobe(t)),t)
+        if(j>0&&k>0){
+          const c=offset+j*(n+1)+k
+          face(g,c-n-2,c-n-1,c,c-1,flip)
+        }
+      }
+    }
+  }
+
+  // Close axial lands and angular cuts separately to retain crisp edge lighting.
+  function edge(g:Strip,xs:number[],a:Rim,b:Rim,n:number,noTip=false){
+    for(const end of [0,1]){
+      if(!end||!noTip){
+        const x=xs[end?xs.length-1:0]
+        for(let k=0;k<=n;k++){
+          const t=angle(k,n),w=lobe(t),m=g.positions.length/3
+          point(g,x,a(x,w),t);point(g,x,b(x,w),t)
+          if(k)face(g,m-2,m-1,m+1,m,!end)
+        }
+      }
+      if(cut){
+        const t=end?to:from,w=lobe(t)
+        for(let j=0;j<xs.length;j++){
+          const m=g.positions.length/3,x=xs[j]
+          point(g,x,a(x,w),t);point(g,x,b(x,w),t)
+          if(j===0)continue
+          if(noTip&&j===xs.length-1)g.indices.push(m-2,end?m:m-1,end?m-1:m)
+          else face(g,m-2,m-1,m+1,m,!!end)
+        }
+      }
+    }
+  }
+  const {pack:L,lead,throat,mixed,diffuser}=d
+  const n=waves*(part==='whole'?18:48)
+  const steps=(a:number,b:number,count:number)=>Array.from({length:count+1},(_,k)=>lerp(a,b,k/count))
+  const fuse=(...xs:number[][])=>[...new Set(xs.flat().map(x=>+x.toFixed(5)))].sort((a,b)=>a-b)
+  const inlet=fuse(steps(lead,throat,24),[throat-3,throat-1,throat-.35])
+  const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,22),[L])
+  const foil=new THREE.Group(),duct=new THREE.Group(),hood=new THREE.Group()
+  foil.name='波瓣隔板';duct.name='热侧内壁与连续扩压段';hood.name='冷侧收敛壁与唇口';group.add(foil,duct,hood)
+  const inner:Rim=(x,w)=>profile(d,x,w).inner
+  const outer:Rim=(x,w)=>profile(d,x,w).outer
+  const mid:Rim=(x,w)=>profile(d,x,w).divider
+  function wall(name:string,parent:THREE.Group,stations:number[],a:Rim,b:Rim,color:string,trim:string,segments=n,tip=false){
+    const skins=geometry(),edges=geometry()
+    skin(skins,stations,a,segments,true);skin(skins,stations,b,segments)
+    edge(edges,stations,a,b,segments,tip)
+    const m=metal(color,.64,.31)
+    if(parent===hood&&part==='whole')m.map=satin()
+    add(name,skins,m,parent);add(name+'剖口',edges,metal(trim,.41,.33),parent)
+  }
+  const g=(x:number)=>(1.25-.86*ease((x-lead)/45))*ease((throat-x)/3)
+  wall('冷热隔板 · 24 瓣',foil,inlet,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#ca9253','#ffd698',n,true)
+  if(part==='lobes')return {group,foil,duct,hood}
+  wall('热侧导流内壁',duct,xs,(x,w)=>inner(x,w)-2,inner,'#456679','#90b1c0')
+  wall('冷侧收敛喷嘴',hood,xs,outer,(x,w)=>outer(x,w)+1.9,'#99afbd','#e0eef4')
+  const lowN=waves*(part==='whole'?6:15)
+  // The cold wall itself is the exposed flow surface. Roll its inlet edge
+  // back into the wall, leaving all four fresh-air entrances open.
+  const lip=steps(lead-0.95,lead,14)
+  const h=(x:number)=>Math.sqrt(Math.max(0,.95**2-(x-lead)**2))
+  wall('圆弧进气唇缘',hood,lip,x=>d.inHigh+.95-h(x),x=>d.inHigh+.95+h(x),'#c9d8df','#f0f5f8',lowN)
+  const endBand=steps(L-7,L-.25,16)
+  wall('出口压边',hood,endBand,(x,w)=>outer(x,w)+1.9,
+    (x,w)=>outer(x,w)+2.25+1.05*ease(Math.min(x-(L-7),L-.25-x)/1.25),'#bfd0d9','#e0edf0',lowN)
+  return {group,foil,duct,hood}
+}
