@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {base} from './design'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type FrontLayers={
@@ -34,7 +35,7 @@ function geometry(pos:number[],ix:number[]){
 
 // Revolve closed meridians, including the radial portion of the diffuser.
 // Smooth the normals along the contours but break them at machined shoulders.
-function turned(path:P[],half:boolean){
+export function turned(path:P[],half:boolean){
   const pos:number[]=[],ix:number[]=[]
   const n=half?96:192, m=path.length
   const area=T.ShapeUtils.area(path.map(([x,r])=>new T.Vector2(x,r)))
@@ -108,7 +109,7 @@ function exitGuideVane(){
 // x/r in mm. The inducer admits flow axially at x495 and the exducer
 // discharges radially at r104. Both blade rows share the same meridian.
 const hub=cubic([495,20],[534,20],[550,50],[550,104])
-const shroud=cubic([495,58],[514,58],[534,75],[534,104])
+const shroud=cubic([495,84],[514,84],[534,89],[534,104])
 function impellerBlade(splitter:boolean){
   return sweptBlade(36,10,(u,h,side)=>{
     const t=splitter ? .365+.635*u : u
@@ -166,7 +167,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   const silver=metal('#bdccd5','machined-aluminium'),dark=metal('#425866')
   const bronze=metal('#c49752'),navy=metal('#36556b')
   const gold=metal('#bc8d46'),steel=metal('#8c9fab'),wheel=metal('#d6e1e8','machined-aluminium')
-  const seal=metal('#283945'),sky=metal('#94b3c4'),blue=metal('#187fb5')
+  const seal=metal('#283945'),sky=metal('#94b3c4')
   function part(parent:T.Group,name:string,g:T.BufferGeometry,material:T.MeshStandardMaterial){
     const obj=new T.Mesh(g,material)
     obj.name=name;obj.userData={id:name,finish:material.userData.finish}
@@ -218,8 +219,8 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   // Inner boundary of the inlet folds around the back of the main motor.
   // Independent drive motor carried on the fixed forward bulkhead.
   shell(casing,'电机后取气环道内壁',[
-    ...arc([438,156],[461,156],[457,24],[488,24]),[493,24],[493,19],[488,19],
-    ...arc([487,19],[452,19],[458,151],[438,151])
+    ...arc([438,156],[456,156],[464,22],[491,22]),[493,22],[493,19],
+    ...arc([491,19],[460,19],[453,151],[438,151])
   ],navy)
   shell(compressor,'增压电机座',[[438.2,9],[438.2,30],[442,30],[445,24],[445,9]],steel,false)
   sleeve(compressor,'高速电机前端盖',445,448,8.2,24,silver,false)
@@ -249,42 +250,43 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     [382,182.6],[386,182.9],[396,182],[396,178]
   ],silver)
   shell(casing,'环形进气道外罩',[
-    [396,178],...arc([437,178],[475,178],[462,58],[495,58]),
-    ...arc([495,61],[465,61],[478,182],[437,182]),[396,182]
+    [396,178],...arc([427,178],[466,178],[464,84],[495,84]),
+    ...arc([495,98],[465,98],[468,182],[427,182]),[396,182]
   ],navy)
-  sleeve(casing,'进气罩前端搭接圈',399,404,182,183,steel)
-  sleeve(casing,'进气罩后端搭接圈',426,433,182,183.5,steel)
-  bolts(casing,429.5,183.5,24,1.7,1.0)
+  sleeve(casing,'进气罩前端搭接圈',398,402,182,183,steel)
+  sleeve(casing,'进气罩后端搭接圈',414,420,182,183.5,steel)
+  bolts(casing,417,183.5,24,1.7,1.0)
   const support=sweptBlade(12,1,(u,t,side)=>{
     const r=156+t*22
-    return at(405+u*18,r,side*2.1*Math.sqrt(u*(1-u))/r)
+    return at(400+u*18,r,side*2.1*Math.sqrt(u*(1-u))/r)
   })
   radial(casing,'环形取气唇固定支片',support,steel,8)
 
-  const aftTurn=arc([554,156],[543,156],[535,148.6],[535,138])
-  const aftSkin=arc([644,18],[604,18],[596,156],[554,156])
+  // The intake skin continues all the way to the diffuser shoulder.
+  // Keep both sides tangent at the shroud join and the diffuser crown.
+  const aftTurn=arc([554,156],[543,156],[537,148],[533,138])
+  const aftSkin=arc([640,70],[603,70],[587,156],[554,156])
   shell(casing,'离心叶轮外罩与无叶扩压器前壁',[
     ...sample(36,shroud),[534,105],[537,138],
     ...arc([537,138.1],[537,147.2],[544.8,154],[554,154]),
     ...aftTurn,
-    [531,105],...arc([531,104],[531,78],[512,61],[495,61])
+    ...arc([533,138],[524.2,116],[520,98],[495,98]).slice(1)
   ],gold)
-  shell(casing,'扩压器分合面法兰',[
-    [532,126],[532,141],[532.8,142],[535,142],[535,138],[533.53,126]
-  ],steel)
-  const studs=new T.CylinderGeometry(2.05,2.4,2.4,6)
-  studs.rotateZ(Math.PI/2);studs.translate(530.8,137,0)
-  radial(casing,'扩压器端面螺栓',studs,silver,24)
 
-  // The diffuser rear wall turns the radial stream axially into a tapered
-  // collector. Outlet guide vanes support the central bearing cartridge.
-  const back=cubic([554,145.5],[583,145.5],[589,6],[618,6])
-  const outer=cubic([554,154],[593,154],[601,14],[644,14])
+  // Both collector surfaces turn into the axial annulus. The outer
+  // surface lands at the full diameter of the reaction-gas barrel.
+  const back=cubic([554,145.5],[579,145.5],[597,54],[624,37])
+  const outer=cubic([554,154],[583,154],[600,67.6],[640,67.6])
   shell(casing,'扩压器后壁和集气腔内锥',[
     [550,105],[546.5,138],
     ...arc([546.5,138.1],[546.5,142.2],[550,145.5],[554,145.5]),
-    ...vaneStations.map(back).slice(1),[623,5.5],[629,3],[632,.1],[595,.1],[595,12],[582,12],[582,19],
-    ...arc([582,22],[582,53],[570,141],[555,141]),[551,141],[549,137.5],[553.5,105]
+    ...vaneStations.map(back).slice(1),
+    ...arc([624,37],[640.2,26.8],[657,10],[657,.1]).slice(1),
+    ...arc([653,.1],[653,9],[636,24.5],[621,34]),
+    ...arc([621,34],[605,44.13],[594,77],[590,77]).slice(1),
+    ...arc([590,77],[586,77],[587,16],[595,12]).slice(1),
+    [582,12],[582,19],
+    ...arc([582,22],[582,53],[568,141],[555,141]),[551,141],[549,137.5],[553.5,105]
   ],dark)
   const vanes=sweptBlade(20,8,(u,h,side)=>{
     const t=.055+u*.57
@@ -299,15 +301,14 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   sleeve(compressor,'后轴承封严圈',564,566,19,19.8,gold,false)
 
   shell(casing,'环形集气腔外壳',[
-    ...vaneStations.map(outer),
-    ...aftSkin
+    ...vaneStations.map(outer),[648,67.6],[648,70],...aftSkin
   ],gold)
   const collar=([...aftTurn.slice(0,3)].reverse()).concat([aftSkin[aftSkin.length-2]])
   shell(casing,'回弯外缘压环',[...collar,[collar[3][0]-.6,157],[collar[0][0]+.6,157]],silver)
   bolts(casing,554,157,24,1.6,.95)
-  sleeve(casing,'阴极主管接头',644,654,14,18,blue)
-  sleeve(casing,'阴极主管锁紧环',645.5,650.5,18,20.2,silver)
-  sleeve(casing,'接头密封圈',651,652,18,18.9,seal)
+  sleeve(casing,'中心管接合圈',648,base,67.6,70,steel)
+  shell(casing,'出口止口压环',[[643,70],[644,71.6],[649.5,71.6],[651,70]],silver)
+  sleeve(casing,'分合面密封带',651.2,652.4,70,70.4,seal)
 
   let halfView=false
   function setSection(half:boolean){

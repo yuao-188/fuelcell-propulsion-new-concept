@@ -84,13 +84,13 @@ export function tailDuct(half:boolean){
  }
  return g
 }
-export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'='full'){
+export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'join'='full'){
  const g=new T.Group(),{add,box,trim,deep,core,seam}=tooling(g,half)
  const start=extent==='heat'?stages[3].x:extent==='exit'?heatEnd:base
- const stop=extent==='pair'?stages[1].end:extent==='short'?stages[0].end+65:fairingX
+ const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[0].end+65:fairingX
  const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
  g.add(sleeve(start,stop,67.6,70,cuts,half,core,'反应气管系中心体'))
- if(extent==='heat'||extent==='exit')return g
+ if(extent==='heat'||extent==='exit'||extent==='join')return g
  const st=stages[0],front=base+40
  // Elliptical outer volute and concentric splitter nose, tangent at the seams.
  const arc=(xc:number,rc:number,a:number,b:number,sign=-1)=>Array.from({length:51},(_,j):Pt=>[xc+sign*a*Math.sin(Math.PI*j/50),rc+b*Math.cos(Math.PI*j/50)])
@@ -112,9 +112,5 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'='f
   return [a+(23+dr)*Math.sin(t),Math.min(147,70+(77+dr)*Math.cos(t))]
  })
  add('一级尾端分流弧面',[...turn(0),...turn(2).reverse()],deep)
- 
- 
- // Bend upstream of the stack is faired into the central reaction manifold.
- add('压气机出口接合座',[[base-3,20.4],[base-2.5,48],[base-1.7,64],[base,70],[base,67.6],[base+.3,63],[base-.5,44],[base-1,18]],core)
  return g
 }

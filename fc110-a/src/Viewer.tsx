@@ -7,7 +7,7 @@ import {buildModule,pipes,tailDuct} from './assembly'
 import {headersFor} from './headers'
 import {createMixer} from './mixer'
 import {paths} from './paths'
-import {circuit} from './circuit3d'
+import {circuit,intakeConnection} from './circuit3d'
 import {createNozzle} from './nozzle'
 import {State,base,stages,end,tail,nozzleX} from './design'
 const preset=(s:State)=>{
@@ -15,6 +15,7 @@ const preset=(s:State)=>{
  const fit=(target:number[],width:number,height:number,angle:number[]=[-.35,.23,1])=>({target,width,height,angle})
  switch(s.mode){
   case 'front':
+   if(s.lens==='join')return fit([530,0,0],724,478,[-.12,.095,1])
    if(s.lens==='wheel')return s.layers.motor?fit([436,0,0],612,490,[-.33,.17,1]):fit([535,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
    return fit([350,0,0],1300,1530,[.87,.26,1])
@@ -89,7 +90,7 @@ export default function Viewer({s}:{s:State}){
   function updateFront(v:State){
    if(!front)return
    front.group.visible=v.mode==='overview'||v.mode==='front'
-   front.setSection(v.half);front.setLayers(v.lens==='wheel'?{...v.layers,nacelle:false,fan:false,stator:false}:v.layers)
+   front.setSection(v.half);front.setLayers(v.lens==='wheel'||v.lens==='join'?{...v.layers,nacelle:false,fan:false,stator:false}:v.layers)
   }
   function resize(){
     if(!el.clientWidth || !el.clientHeight)return
@@ -102,7 +103,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'){
       const {mode,lens}=active.current
-      w=h=mode==='overview'||mode==='front'&&lens!=='wheel'?1570:mode==='front'?450:mode==='gas'&&lens==='separator'?280:620
+      w=h=mode==='overview'||mode==='front'&&lens!=='wheel'&&lens!=='join'?1570:mode==='front'?450:mode==='gas'&&lens==='separator'?280:620
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)
@@ -143,6 +144,9 @@ export default function Viewer({s}:{s:State}){
       const key=['mixer',idx,lens,half].join()
       const m=cached(key,()=>createMixer(idx,half,lens==='ring'?'whole':lens==='lobes'?'lobes':'sector').group)
       m.children[0].visible=l.mix;m.children[1].visible=l.pipes;m.children[2].visible=l.casing
+    }else if(mode==='front'&&lens==='join'){
+      if(l.pipes)cached('corejoin'+half,()=>pipes(half,'join'))
+      if(l.lines)cached('inlet'+half,()=>intakeConnection(half))
     }else if(mode!=='front'){
       if((installed||heat&&lens!=='web')&&l.nozzle)cached('exit'+half,()=>createNozzle(half))
       if(l.tailDuct&&(installed||heat&&lens==='assembly'))cached('duct'+half,()=>tailDuct(half))
