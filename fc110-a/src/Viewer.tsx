@@ -9,16 +9,17 @@ import {createMixer} from './mixer'
 import {paths} from './paths'
 import {circuit,intakeConnection} from './circuit3d'
 import {createNozzle} from './nozzle'
-import {State,base,stages,end,tail,nozzleX} from './design'
+import {State,base,stages,end,tail,nozzleX,compressor} from './design'
 const preset=(s:State)=>{
  const {x,r,frontRo:ro,midR,span,start,pack,lead}=stages[s.idx]
  const fit=(target:number[],width:number,height:number,angle:number[]=[-.35,.23,1])=>({target,width,height,angle})
  switch(s.mode){
   case 'front':
-   if(s.lens==='join')return fit([550,0,0],816,495,[-.12,.095,1])
-   if(s.lens==='wheel')return s.layers.motor?fit([455,0,0],690,493,[-.33,.17,1]):fit([566,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
+   if(s.lens==='join')return fit([stages[0].x/2,0,0],stages[0].x+66,466,[-.12,.095,1])
+   if(s.lens==='buffer')return fit([(base+stages[0].x)/2,0,0],240,188,[-.29,.15,1])
+   if(s.lens==='wheel')return fit([compressor.eye+19,0,0],214,s.layers.compressorCase?169:124,[-1.24,.31,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
-   return fit([350,0,0],1300,1530,[.87,.26,1])
+   return fit([424,0,0],1370,1530,[.87,.26,1])
   case 'pair':return fit([(base+stages[1].end)/2,0,s.half?-24:0],825,529,[-.29,.19,1])
   case 'single':return s.lens==='split'?fit([x+span/2+3,midR,0],39,24,[-.15,.18,1]):fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
   case 'gas':
@@ -89,8 +90,18 @@ export default function Viewer({s}:{s:State}){
   }).catch(e=>{console.error(e);if(live)setError('风扇模型加载失败，请重新打开页面。')})
   function updateFront(v:State){
    if(!front)return
-   front.group.visible=v.mode==='overview'||v.mode==='front'
-   front.setSection(v.half);front.setLayers(v.lens==='wheel'||v.lens==='join'?{...v.layers,nacelle:false,fan:false,stator:false}:v.layers)
+   const full=v.mode==='overview'||v.mode==='front'
+   const showBoost=v.mode==='pair'||v.mode==='return'||v.mode==='flow'||(v.mode==='gas'&&v.lens==='assembly'&&v.services[0])
+   front.group.visible=full||showBoost
+   if(!front.group.visible)return
+   const isolated=v.lens==='wheel'||v.lens==='buffer'
+   const focus=v.lens==='join'||isolated
+   front.setSection(v.half)
+   const l=v.layers
+   front.setLayers({...l,nacelle:full&&!focus&&l.nacelle,fan:full&&!isolated&&l.fan,
+      stator:full&&!focus&&l.stator,motor:full&&!isolated&&l.motor,adapter:full&&!isolated&&l.adapter,
+      inlet:full&&v.lens!=='wheel'&&l.inlet,compressor:l.compressor&&(full||v.mode!=='pair'||v.services[0]),
+      compressorCase:l.compressorCase&&(full||v.mode!=='pair'||v.services[0])})
   }
   function resize(){
     if(!el.clientWidth || !el.clientHeight)return
@@ -103,7 +114,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'){
       const {mode,lens}=active.current
-      w=h=mode==='overview'||mode==='front'&&lens!=='wheel'&&lens!=='join'?1570:mode==='front'?450:mode==='gas'&&lens==='separator'?280:620
+      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?175:450:mode==='gas'&&lens==='separator'?280:620
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)
@@ -144,10 +155,13 @@ export default function Viewer({s}:{s:State}){
       const key=['mixer',idx,lens,half].join()
       const m=cached(key,()=>createMixer(idx,half,lens==='ring'?'whole':lens==='lobes'?'lobes':'sector').group)
       m.children[0].visible=l.mix;m.children[1].visible=l.pipes;m.children[2].visible=l.casing
-    }else if(mode==='front'&&lens==='join'){
+    }else if(mode==='front'&&(lens==='join'||lens==='buffer')){
       if(l.pipes)cached('corejoin'+half,()=>pipes(half,'join'))
       if(l.lines)cached('inlet'+half,()=>intakeConnection(half))
       if(l.casing)cached('first-inlet'+half,()=>{const m=createMixer(0,half);m.group.position.x=base;return m.group})
+    }else if(mode==='front'&&lens==='assembly'){
+      cached('corejoin'+half,()=>pipes(half,'join'));cached('inlet'+half,()=>intakeConnection(half))
+      cached('first-inlet'+half,()=>{const m=createMixer(0,half);m.group.position.x=base;return m.group})
     }else if(mode!=='front'){
       if((installed||heat&&lens!=='web')&&l.nozzle)cached('exit'+half,()=>createNozzle(half))
       if(l.tailDuct&&(installed||heat&&lens==='assembly'))cached('duct'+half,()=>tailDuct(half))
@@ -159,6 +173,7 @@ export default function Viewer({s}:{s:State}){
        const set=cached(['gas',cut,first,last,single].join(),()=>circuit(cut,first,last,single))
        set.children.forEach((c,i)=>c.visible=flow?i===4:v.services[i])
       }
+      if(flow)cached('inlet'+half,()=>intakeConnection(half))
       if(l.pipes&&(installed||rec||pair||heat&&lens!=='web')){
         const extent=pair?'pair':lens==='nozzle'?'exit':heat?'heat':rec?'short':'full'
         cached('core'+extent+half,()=>pipes(half,extent))

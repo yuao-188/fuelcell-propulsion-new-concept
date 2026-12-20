@@ -3,7 +3,8 @@
 export const fanD=1200, base=724, splitD=500, wrap=4
 export const labels=['一级','二级','三级','四级']
 export const shortFraction=.4462
-export const compressor={eye:555,bladeD:208,diffuserD:276,eyeD:164,rootD:60,lipX:380,lipR:182,seatR:160}
+// Recess the complete booster in the clear Ø135.2 bore upstream of stack I.
+export const compressor={eye:base+61,bladeD:88,diffuserD:112,eyeD:56,rootD:23.6,exit:base+160,passageD:64,mouthD:88,seatR:160}
 const layout=[
  // OD, ID, length, upstream length, inlet rows, active area (cm²), cells, slot height, cold throat
  [362,212.48,139.31,190.19,41,461.4,446,1.76,7.02],
@@ -32,9 +33,9 @@ export const clampRise=1.35
 export const envelopeD=largestStackD+2*wrap
 export const openArea=Math.PI*(fanD**2-splitD**2)/4e6
 export type Mode='overview'|'front'|'pair'|'return'|'ejector'|'single'|'flow'|'gas'|'heat'
-export type Lens='assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'fan'|'web'|'nozzle'
+export type Lens='assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'buffer'|'fan'|'web'|'nozzle'
 export type Pose='iso'|'side'|'end'
-export const layerNames={nacelle:'风扇短涵道',fan:'轴流风扇',stator:'出口静叶与安装环',motor:'主电机',compressor:'离心叶轮与扩压器',compressorCase:'离心压气机外壳',tailDuct:'换热段筒壁',casing:'冷侧导流壁与唇口',mix:'波瓣隔板与热侧内壁',cells:'环形电堆',pipes:'中心体与一级回流壁',lines:'反应气管路与换热器',nozzle:'固定短喷口'}
+export const layerNames={nacelle:'风扇短涵道',fan:'轴流风扇',stator:'出口静叶与安装环',motor:'主电机',inlet:'轴心进气管',adapter:'电机后过渡段',compressor:'离心叶轮与驱动电机',compressorCase:'扩压器与集气腔',tailDuct:'换热段筒壁',casing:'冷侧导流壁与唇口',mix:'波瓣隔板与热侧内壁',cells:'环形电堆',pipes:'中心体与一级回流壁',lines:'反应气管路与换热器',nozzle:'固定短喷口'}
 export type Layers=Record<keyof typeof layerNames,boolean>
 export const defaults=Object.fromEntries(Object.keys(layerNames).map(k=>[k,true])) as Layers
 export const packLayers={body:'环形电堆',fairing:'冷侧导流壁',foil:'波瓣隔板',duct:'热侧内壁'}

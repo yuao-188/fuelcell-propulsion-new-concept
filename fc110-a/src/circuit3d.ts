@@ -1,8 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {headers,headersFor,nozzleR} from './headers'
-import {turned} from './front'
-import {base,stages,tail} from './design'
+import {base,stages,tail,compressor} from './design'
 import {sleeve,point as P,ports,rails,rad} from './penetrations'
 
 export const lineColors=[...headers.map(t=>t.color),'#7557bd','#4d789e']
@@ -17,23 +16,12 @@ type V=T.Vector3
 const along=(p:V,v:V,d:number)=>p.clone().addScaledVector(v,d)
 const [air,ret,feed,wet,liquid,water]=lineColors
 
-// The first part of the centre tube is a sealed air plenum. Place the
-// bellmouth behind the bearing fairing, before the first hydrogen take-off.
-const bellStart=base+34, bellEnd=base+132
-function bellmouth(half:boolean,m:T.Material){
- const section=(offset:number)=>Array.from({length:45},(_,i):[number,number]=>{
-   const t=i/44,u=t*t*(3-2*t)
-   return [bellStart+(bellEnd-bellStart)*t+offset*6*(1-t),67.6-(53.6-4*offset)*u]
- })
- const mesh=new T.Mesh(turned([...section(0),...section(1).reverse()],half),m)
- mesh.name='中心管内置阴极取气喇叭口'
- return mesh
-}
+// The compressor collector ends on the Ø36 cathode tube. There is no
+// second bellmouth in the space now occupied by the compressor.
 export function intakeConnection(half:boolean){
  const g=new T.Group()
- const metal=new T.MeshStandardMaterial({color:'#798f9f',metalness:.59,roughness:.32,side:T.DoubleSide})
- const blue=metal.clone();blue.color.set(air)
- g.add(bellmouth(half,metal),sleeve(bellEnd,stages[0].x,14,18,[],half,blue,'阴极进气管前段'))
+ const blue=new T.MeshStandardMaterial({color:air,metalness:.54,roughness:.31,side:T.DoubleSide})
+ g.add(sleeve(compressor.exit,stages[0].x,14,18,[],half,blue,'阴极进气管前段'))
  return g
 }
 
@@ -86,12 +74,11 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
  }
  const local=only>=0, aft=only===-2, lastStack=only===-3, cut=half&&!wholeRings
  const includes=(i:number)=>lastStack?i===3:!aft&&(!local||(i>=only&&i<=last))
- const left=local?stages[only].x-36:aft?tail-20:lastStack?stages[3].x:base,right=local?stages[last].end+36:tail-35
+ const left=local?Math.max(compressor.exit,stages[only].x-36):aft?tail-20:lastStack?stages[3].x:base,right=local?stages[last].end+36:tail-35
  const taps=(k:number)=>ports.filter(v=>v.service===k&&includes(v.level)).map(p=>({...p,h:rails[k].bore}))
  if(!aft){
    const intake=(!local&&!lastStack)||(only===0&&last===1)
-   if(intake)parts[0].add(bellmouth(cut,mat('#798f9f',.59)))
-   parts[0].add(sleeve(intake?bellEnd:left,right,14,18,taps(0),cut,mat(air),'独立阴极供气腔'))
+   parts[0].add(sleeve(intake?compressor.exit:left,right,14,18,taps(0),cut,mat(air),'独立阴极供气腔'))
    if(!local){
      shaft(right,right+1,0,0,18.3,polish,36)
      shaft(right+1,right+4,0,0,18.3,deep,36,14.4)
