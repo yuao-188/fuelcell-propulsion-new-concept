@@ -4,66 +4,56 @@ import {headersFor} from './headers'
 
 export type V=[number,number,number]
 
-// The two wall tapers differ. Hold slot widths in millimetres and allow only
-// the webs to absorb the change in radial pitch at each axial station.
-// The angular extent is referenced to the middle of the generator, so that
-// the circumferential height there is 1.60 mm and follows the local radius
-// elsewhere on the cone.
+// Each passage bifurcates once, midway between the two flat faces. Both
+// daughters keep the parent's angular height; their combined width is the
+// inlet width. Shift the pitches locally around each sealed gas manifold.
 export function slotField(i:number) {
-  const {name,holes,span,midR,ri,ro,width,height,innerAt,outerAt}=stages[i]
-  const breadth=ro-ri
-  const breadthAt=(x:number)=>outerAt(x)-innerAt(x)
-  const edge=1.20
-  const halfAngle=height/(2*midR)
+  const {name,holes,outletHoles,span,midR,ri,ro,width,height}=stages[i]
+  const breadth=ro-ri, edge=1.20, halfAngle=height/(2*midR)
   const port=headersFor(i)[1]
   const gallery=port.h+port.r+.75
-  if(gallery>=breadth/2)throw Error(name+'流道几何无效')
-  // Retain a continuous seal around each circumferential gallery. The smooth
-  // local shoulders leave the central sloping run and both end openings nominal.
+  if(outletHoles!==holes*2||gallery>=breadth/2)throw Error(name+'流道几何无效')
   function land(x:number) {
     const d=Math.abs(Math.min(x,span-x)-port.x)
     const q=T.MathUtils.clamp((11.5-d)/8,0,1)
     return edge+(gallery-edge)*q*q*(3-2*q)
   }
-  const pitchAt=(x:number)=>(breadthAt(x)-2*land(x))/holes
-  const pitch=pitchAt(span/2),web=pitch-width
-  const throat=(x:number,u:number)=>{
-    if(u===0)return land(x)
-    if(u===1)return breadthAt(x)-land(x)
-    const centre=Math.floor(u*holes)+.5
-    return land(x)+pitchAt(x)*centre+(u*holes-centre)*pitch
+  const pitchAt=(x:number)=>(breadth-2*land(x))/holes
+  const split=span/2, run=Math.min(8,span*.055)
+  // Round the leading edge of each dividing rib. At the exit its top
+  // width equals the land between successive pairs of daughter channels.
+  const ribAt=(x:number)=>{
+    const t=T.MathUtils.clamp((x-split)/run,0,1)
+    return .5*(pitchAt(x)-width)*Math.sqrt(t*(2-t))*(.4+.6*t*t*(3-2*t))
+  }
+  function section(x:number) {
+    const margin=land(x), pitch=pitchAt(x), rib=ribAt(x)
+    if(pitch<=width)throw Error(name+'冷却孔间距不足')
+    const rows=Array.from({length:holes},(_,j)=>{
+      const c=margin+(j+.5)*pitch
+      const a=c-rib/2,b=c+rib/2
+      return {low:a-width/2,a,b,high:b+width/2}
+    })
+    return {x,margin,rows}
   }
   const sub=[0,2.5,3.5,4.5,5,5.5,6.5,7.5,8.5,9.5,10.5,14,17.5,18.5,19.5,20.5,21.5,22.5,23.5,24.5,25.5]
-  const stations=[...sub,...sub.map(x=>span-x).reverse()]
-  if(stations.some(x=>pitchAt(x)<=width))throw Error(name+'冷却孔间距不足')
-  const rows=Array.from({length:holes},(_,j)=>{
-    const middle=(j+.5)/holes, half=width/(2*pitch*holes)
-    return {low:middle-half,high:middle+half}
-  })
-  return {breadth,breadthAt,edge,pitch,pitchAt,web,halfAngle,land,throat,stations,rows}
+  const nose=[0,.009,.03,.075,.16,.28,.43,.59,.75,.89,1].map(t=>split+run*t)
+  const stations=[...sub,...nose,...sub.map(x=>span-x).reverse()]
+  return {breadth,edge,halfAngle,land,pitchAt,split,ribAt,section,stations}
 }
 
-// Repeating mipmapped mouth pattern prevents tens of thousands of narrow
-// apertures from aliasing as the user zooms out. UV scaling is per individual
-// plate, including the two plates split by the section. The cut bores use
-// explicit floor, sidewall and opening geometry instead.
+// One repeating cell per texture keeps every mip level aligned, even at
+// 184 outlet rows. Exposed half channels are real open geometry up close.
 export const textureSpan=2.8
-export function apertureMap(i:number,xEnd:number) {
-  const {width,holes,height}=stages[i]
-  const pitch=slotField(i).pitchAt(xEnd)
-  const w=80,h=holes*32, pixels=new Uint8Array(w*h*4)
-  for(let y=0;y<h;y++){
-    const radial=width/2-Math.abs(((y+.5)/32)%1-.5)*pitch
-    for(let x=0;x<w;x++){
-      const lateral=height*.5-Math.abs((x+.5)/w-.5)*textureSpan
-      const depth=Math.min(lateral,radial)
-      const c=depth>.13 ? 0x0c1922 : depth>.035?0x24343d : depth>0 ? 0x3f5560 :
-          depth>-.036 ? 0x9cadaf : lateral<-.18 ? 0x2c3942 : 0x71828c
-      const p=(y*w+x)*4
-      pixels[p]=c>>16;pixels[p+1]=c>>8;pixels[p+2]=c;pixels[p+3]=255
-    }
+function repeatTexture(w:number,h:number,colour:(u:number,v:number)=>number) {
+  const pixels=new Uint8Array(w*h*4)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const c=colour((x+.5)/w,(y+.5)/h)
+    const p=(y*w+x)*4
+    pixels[p]=c>>16;pixels[p+1]=c>>8;pixels[p+2]=c;pixels[p+3]=255
   }
   const map=new T.DataTexture(pixels,w,h)
+  map.wrapT=T.RepeatWrapping
   map.colorSpace=T.SRGBColorSpace
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
@@ -71,6 +61,31 @@ export function apertureMap(i:number,xEnd:number) {
   map.anisotropy=8
   map.needsUpdate=true
   return map
+}
+export function apertureMap(i:number,xEnd:number) {
+  const {width,height}=stages[i],field=slotField(i)
+  const ratio=xEnd>field.split?2:1, pitch=field.pitchAt(xEnd)/ratio
+  return repeatTexture(128,64,(u,v)=>{
+    const radial=width/(2*ratio)-Math.abs(v-.5)*pitch
+    const lateral=height*.5-Math.abs(u-.5)*textureSpan
+    const depth=Math.min(lateral,radial)
+    return depth>.13 ? 0x0c1922 : depth>.035?0x24343d : depth>0 ? 0x3f5560 :
+          depth>-.036 ? 0x9cadaf : lateral<-.18 ? 0x2c3942 : 0x71828c
+  })
+}
+
+// Below a few pixels per passage, draw a filtered version of the same
+// bifurcating section instead of undersampling the fine ribs.
+export function sectionMap(i:number) {
+  const {span,width}=stages[i],h=slotField(i)
+  return repeatTexture(512,96,(u,v)=>{
+    const x=span*u,pitch=h.pitchAt(x),rib=h.ribAt(x)
+    const pos=Math.abs(v-.5)*pitch-rib/2
+    if(pos<0)return 0xb1c5cc
+    if(pos>width/2)return 0x869da8
+    if(pos>width/2-.052||rib>0&&pos<.052)return 0x536c7c
+    return 0x172b38
+  })
 }
 
 export class Surface {

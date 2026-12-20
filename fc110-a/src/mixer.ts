@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {stages,inletOffset,clampRise} from './design'
+import {stages,clampRise,wrap,compressor} from './design'
 
 const PI=Math.PI, COUNT=24
 const clip=(u:number)=>Math.max(0,Math.min(1,u))
@@ -8,23 +8,23 @@ const lerp=(a:number,b:number,u:number)=>a+(b-a)*u
 // The cut at θ=0 passes through the neutral line of the foil.
 const lobe=(theta:number)=>Math.sin(COUNT*theta)
 
-// A single annular splitter. Additional hot gas goes through the same
-// annulus after deleting the two bleed paths. Centre the combined aperture.
+// Scheme C uses the full upstream hot outlet after the first split.
+// A 4 mm edge band shields each intake. Its outer face sets the net step.
 export function mixerDims(i:number){
  const d=stages[i], {r,slot}=d
- const hotArea=[12948,16022,22620*(.582+.7223)/.8217,26688*(.582+.7223+1.0199)/.9392][i]
- const hotGap=(hotArea/PI)/(2*r-slot)
+ const inLow=[132,149,74,74][i],inMid=i?stages[i-1].ro+wrap/2:compressor.seatR-1.25
+ const inHigh=d.ro
+ // The hot side remains a broad passage. The sinusoidal rim moves all
+ // three boundaries together, leaving the annular throat unobstructed.
+ const hotGap=[21,26,60,78][i]
  const lo=r-(hotGap+slot)/2,hi=r+(hotGap+slot)/2
- const inLow=[144,149,74,74][i],inMid=i?stages[i-1].ro-1.25:178
- // Reference the cold lip to the upstream rim, keeping the radial entry gap.
- const inHigh=i?stages[i-1].ro+[0,21.46,23.095,25.665][i]:209
- return {...d,lo,hi,inLow,inMid,inHigh,split:hi-slot}
+ return {...d,lo,hi,inLow,inMid,inHigh,split:hi-slot,splitterHalf:i?wrap/2:1.25}
 }
 type Dimensions=ReturnType<typeof mixerDims>
 export function profile(d:Dimensions,x:number,w=0){
  const {lo,hi,split,throat,mixed,lead}=d
  if(x<throat){
-   const t=ease((x-lead)/45), delta=8*w*ease((x-lead-5)/40)
+   const t=ease((x-lead)/45), delta=8*w*ease((x-lead-7)/38)
    return {inner:lerp(d.inLow,lo,d.inLow===149?ease((x-7)/38):t)+delta,outer:lerp(d.inHigh,hi,t)+delta,divider:lerp(d.inMid,split,t)+delta}
  }
  if(x<mixed){
@@ -33,8 +33,8 @@ export function profile(d:Dimensions,x:number,w=0){
  }
  // Round the inlet and outlet of each diffuser whilst preserving its length.
  const u=ease((x-mixed)/d.diffuser)
- const inner=lerp(lo,d.ri+1.2,u)+inletOffset(d,x)
- const outer=lerp(hi,d.ro-1.2,u)+inletOffset(d,x,true)
+ const inner=lerp(lo,d.ri+1.2,u)
+ const outer=lerp(hi,d.ro-1.2,u)
  return {inner,outer,divider:(inner+outer)/2}
 }
 type Part='whole'|'sector'|'lobes'
@@ -138,7 +138,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const n=waves*(part==='whole'?18:48)
   const steps=(a:number,b:number,count:number)=>Array.from({length:count+1},(_,k)=>lerp(a,b,k/count))
   const fuse=(...xs:number[][])=>[...new Set(xs.flat().map(x=>+x.toFixed(5)))].sort((a,b)=>a-b)
-  const inlet=fuse(steps(lead,throat,24),[throat-3,throat-1,throat-.35])
+  const inlet=fuse(steps(lead,throat,24),[lead+7,throat-3,throat-1,throat-.35])
   const endBand=steps(L-7,L-.25,16)
   const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,32),
                 steps(mixed+diffuser,L,14),endBand,[L-.12,L])
@@ -155,7 +155,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
     if(parent===hood&&part==='whole')m.map=satin()
     add(name,skins,m,parent);add(name+'剖口',edges,metal(trim,.41,.33),parent)
   }
-  const g=(x:number)=>(1.25-.86*ease((x-lead)/45))*ease((throat-x)/3)
+  const g=(x:number)=>lerp(d.splitterHalf,.39,ease((x-lead)/45))*ease((throat-x)/3)
   wall('冷热隔板 · 24 瓣',foil,inlet,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#ca9253','#ffd698',n,true)
   if(part==='lobes')return {group,foil,duct,hood}
   // The wall lands on the 1.2 mm end-face seal, clear of the first and last slots.

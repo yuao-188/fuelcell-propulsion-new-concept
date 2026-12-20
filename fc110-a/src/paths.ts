@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {State,stages,base,tail,end,palette,inletOffset} from './design'
+import {State,stages,base,tail,end,palette} from './design'
 import {mixerDims,profile} from './mixer'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
@@ -16,12 +16,12 @@ export function paths(s:State){
  const {cold,hot,mix,exhaust}=palette
  if(s.step!==3){
   const first=stages[0],a=first.end
-  if(s.step!==2)line(hot,[[a-20,128+first.liftAt(first.span-20)],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],
-    ...samples(10,t=>[a-16-t*(first.span-16),87+first.liftAt((1-t)*(first.span-16))/2]),
+  if(s.step!==2)line(hot,[[a-20,128],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],
+    ...samples(10,t=>[a-16-t*(first.span-16),87]),
     ...samples(15,t=>{
       const u=first.pack-(.0625+.9375*t)*(first.pack-first.mixed)
-      return [base+u,87+inletOffset(first,u)/2]
-    }),[base+50,87],...samples(24,t=>[base+40-27*Math.sin(t*Math.PI),124-37*Math.cos(t*Math.PI)])])
+      return [base+u,87]
+    }),[base+50,87],...samples(24,t=>[base+40-27*Math.sin(t*Math.PI),116.1875-29.1875*Math.cos(t*Math.PI)])])
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const prop=(side:number)=>samples(24,t=>{
@@ -30,10 +30,9 @@ export function paths(s:State){
     })
     const track=prop(0)
     const inlet=track[0][1]
-    // Follow the enlarged upstream skin without clipping it before the lip.
-    const prev=stages[i-1]
-    const approach=(dx:number)=>prev?prev.outerAt(prev.span-dx)+(inlet-prev.ro)+dx*.025:inlet
-    line(cold,[[i?x-228:base-92,approach(228)],[x-62,approach(62)],[x-14,approach(14)],...track])
+    const run=i?stages[i-1].span*.86:118
+    const approach=(dx:number)=>inlet+dx*(i?.042:.028)
+    line(cold,[[x-run,approach(run)],[x-48,approach(48)],[x-14,approach(14)],...track])
     line(hot,prop(1))
     const last=local&&i===1
     for(const y of [(d.hi+d.split)/2,(d.lo+d.split)/2])

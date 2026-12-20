@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base} from './design'
+import {base,compressor as dims} from './design'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type FrontLayers={
@@ -106,10 +106,10 @@ function exitGuideVane(){
   })
 }
 
-// x/r in mm. The inducer admits flow axially at x495 and the exducer
+// x/r in mm. The inducer admits flow axially at x555 and the exducer
 // discharges radially at r104. Both blade rows share the same meridian.
-const hub=cubic([495,20],[534,20],[550,50],[550,104])
-const shroud=cubic([495,84],[514,84],[534,89],[534,104])
+const hub=cubic([dims.eye,dims.rootD/2],[593,30],[610,53],[610,dims.bladeD/2])
+const shroud=cubic([dims.eye,dims.eyeD/2],[574,82],[594,88],[594,dims.bladeD/2])
 function impellerBlade(splitter:boolean){
   return sweptBlade(36,10,(u,h,side)=>{
     const t=splitter ? .365+.635*u : u
@@ -194,6 +194,15 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   function bolts(parent:T.Group,x:number,r:number,n:number,radius:number,length:number){
     const geom=new T.CylinderGeometry(radius*.93,radius,length,6)
     geom.translate(x,r+length*.5,0)
+    if(parent===casing){
+      const p=geom.getAttribute('position')
+      // Seat each head against the turned joint, including circumferential curvature.
+      for(let i=0;i<p.count;i++){
+        const land=skinR(p.getX(i))+1.6
+        p.setY(i,p.getY(i)-r+Math.sqrt(land*land-p.getZ(i)**2))
+      }
+      geom.computeVertexNormals()
+    }
     radial(parent,'径向六角紧固件',geom,silver,n,0)
   }
 
@@ -216,77 +225,101 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   bolts(stator,281,159,30,2,1.1)
   sleeve(motor,'后端定位环',427,430,156,157.2,steel)
 
-  // Inner boundary of the inlet folds around the back of the main motor.
-  // Independent drive motor carried on the fixed forward bulkhead.
+  // The static motor fairing tapers over 117 mm into the rotating eye.
+  // A separate, constant-bore bearing sleeve sits entirely on the dry side.
   shell(casing,'电机后取气环道内壁',[
-    ...arc([438,156],[456,156],[464,22],[491,22]),[493,22],[493,19],
-    ...arc([491,19],[460,19],[453,151],[438,151])
+    ...arc([438,156],[479,156],[497,30],[553,30]),[554,30],[554,25],
+    ...arc([553,25],[493,25],[475,151],[438,151])
   ],navy)
-  shell(compressor,'增压电机座',[[438.2,9],[438.2,30],[442,30],[445,24],[445,9]],steel,false)
-  sleeve(compressor,'高速电机前端盖',445,448,8.2,24,silver,false)
-  sleeve(compressor,'压气机驱动电机',448,473,8.2,17.8,dark,false)
-  sleeve(compressor,'电机定子绕组',449,472,17.8,18.2,gold,false)
-  for(let i=0;i<7;i++)sleeve(compressor,'电机叠片',449+3.3*i,451.8+3.3*i,18.2,18.8,bronze,false)
-  sleeve(compressor,'高速电机后端盖',473,477,8.2,18.7,silver,false)
-  sleeve(compressor,'前轴承座',477,492,12.5,18.95,steel,false)
-  sleeve(compressor,'前轴承内圈',477,492,8.1,12.5,silver,false)
-  sleeve(compressor,'主轴隔套',492,495,8.1,14,gold,false)
-  sleeve(compressor,'增压短轴',438.2,584,.001,8,wheel,false)
+  shell(compressor,'增压电机座',[[438,9],[438,30],[442,30],[445,25],[445,9]],steel,false)
+  sleeve(compressor,'高速电机前端盖',445,449,8.2,25,silver,false)
+  sleeve(compressor,'压气机驱动电机',449,532,8.2,21.8,dark,false)
+  sleeve(compressor,'电机定子绕组',451,530,21.8,22.4,gold,false)
+  for(let i=0;i<13;i++)sleeve(compressor,'电机叠片',452+6*i,457+6*i,22.4,23,bronze,false)
+  sleeve(compressor,'高速电机后端盖',532,537,8.2,24,silver,false)
+  sleeve(compressor,'前轴承座',537,552,12.5,24.8,steel,false)
+  sleeve(compressor,'前轴承内圈',537,552,8.1,12.5,silver,false)
+  sleeve(compressor,'主轴隔套',552,555,8.1,14,gold,false)
+  sleeve(compressor,'增压短轴',438.2,644,.001,8,wheel,false)
 
-  // Continuous axial-to-radial impeller, separate splitter blades at half pitch.
   shell(compressor,'离心叶轮轮毂与背盘',[
-    [495,8.05],...bladeStations.map(hub),[553.25,104],[554,103.25],[554,79],
-    ...arc([554,78],[554,54],[557,36],[557,23]),[557,8.05]
+    [555,8.05],...bladeStations.map(hub),[613.25,104],[614,103.25],[614,79],
+    ...arc([614,78],[614,54],[617,36],[617,23]),[617,8.05]
   ],steel,false)
   radial(compressor,'后弯主叶片 · 12 片',impellerBlade(false),wheel,12,0,false)
   radial(compressor,'短分流叶片 · 12 片',impellerBlade(true),wheel,12,.5,false)
-  sleeve(compressor,'轮背压紧圈',557,561,8.05,16.2,wheel,false)
-  sleeve(compressor,'轮背止动环',561,562.5,8.1,12.5,gold,false)
+  sleeve(compressor,'轮背压紧圈',617,621,8.05,16.2,wheel,false)
+  sleeve(compressor,'轮背止动环',621,622.5,8.1,12.5,gold,false)
 
-  // A non-rotating annular takeoff upstream of the motor rear cap.
-  // No connection between the cathode collector and the stack cooling passage.
+  // Separate the bypass-facing contour from the internal stream surfaces.
+  // It is a local compressor cowl terminating on the first return bend.
   shell(casing,'环形进气唇口',[
     [385,178],[382,178.4],[380.5,179.5],[380,180.6],[380.75,181.9],
     [382,182.6],[386,182.9],[396,182],[396,178]
   ],silver)
-  shell(casing,'环形进气道外罩',[
-    [396,178],...arc([427,178],[466,178],[464,84],[495,84]),
-    ...arc([495,98],[465,98],[468,182],[427,182]),[396,182]
-  ],navy)
-  sleeve(casing,'进气罩前端搭接圈',398,402,182,183,steel)
-  sleeve(casing,'进气罩后端搭接圈',414,420,182,183.5,steel)
-  bolts(casing,417,183.5,24,1.7,1.0)
+  const seat=base+40
+  const skinR=(x:number)=>{
+    const t=(x-396)/(seat-396)
+    return dims.lipR+(dims.seatR-dims.lipR)*t*t*(3-2*t)
+  }
+  const band=(x:number,b:number,offset=0)=>sample(Math.ceil(Math.abs(x-b)/2),t=>{
+    const u=lerp(x,b,t)
+    return [u,skinR(u)+offset] as P
+  })
+  // Same tangent on every outer panel, with recessed circumferential joints.
+  function panel(name:string,a:number,b:number,mat:T.MeshStandardMaterial){
+    shell(casing,name,[...band(a,b),...band(b,a,-2.5)],mat)
+  }
+  panel('环形进气道外罩',396,464,navy)
+  panel('压气机前段机匣',464,614,gold)
+  panel('压气机后段机匣',614,seat-16,gold)
+  // Seat the rear panel on the return elbow rather than necking it down
+  // to the reaction-gas pipe. The last part of the skin bears on the bend.
+  const supportStart=seat-16
+  // Share the elbow's angular stations to avoid a seam in section.
+  const joint=sample(6,t=>[seat-40*Math.sin(t*6*Math.PI/50),115+45*Math.cos(t*6*Math.PI/50)] as P)
+  shell(casing,'回流弯道外支承座',[
+    ...band(supportStart,seat),...joint.slice(1),[supportStart,skinR(supportStart)-2.5]
+  ],gold)
+  function jointRing(x:number,width:number,mat:T.MeshStandardMaterial){
+    const a=x-width/2,b=x+width/2
+    shell(casing,'机匣环形止口',[...band(a,b),[b-.85,skinR(b-.85)+1.6],[a+.85,skinR(a+.85)+1.6]],mat)
+  }
+  jointRing(416,6,steel);jointRing(464,5,silver);jointRing(614,7,silver)
+  jointRing(723,4,steel)
+  bolts(casing,416,skinR(416)+1.6,24,1.6,.86)
+  bolts(casing,614,skinR(614)+1.6,24,1.65,1)
   const support=sweptBlade(12,1,(u,t,side)=>{
     const r=156+t*22
     return at(400+u*18,r,side*2.1*Math.sqrt(u*(1-u))/r)
   })
   radial(casing,'环形取气唇固定支片',support,steel,8)
+  const intake=cubic([422,178],[489,178],[496,82],[555,82])
+  shell(casing,'压气机进气收敛壁',[
+    [396,178],...sample(48,intake),[555,85],
+    ...arc([555,85],[499,85],[492,177.4],[433,skinR(433)-2.5]).slice(1),
+    ...band(433,396,-2.5).slice(1)
+  ],navy)
 
-  // The intake skin continues all the way to the diffuser shoulder.
-  // Keep both sides tangent at the shroud join and the diffuser crown.
-  const aftTurn=arc([554,156],[543,156],[537,148],[533,138])
-  const aftSkin=arc([640,70],[603,70],[587,156],[554,156])
-  shell(casing,'离心叶轮外罩与无叶扩压器前壁',[
-    ...sample(36,shroud),[534,105],[537,138],
-    ...arc([537,138.1],[537,147.2],[544.8,154],[554,154]),
-    ...aftTurn,
-    ...arc([533,138],[524.2,116],[520,98],[495,98]).slice(1)
-  ],gold)
-
-  // Both collector surfaces turn into the axial annulus. The outer
-  // surface lands at the full diameter of the reaction-gas barrel.
-  const back=cubic([554,145.5],[579,145.5],[597,54],[624,37])
-  const outer=cubic([554,154],[583,154],[600,67.6],[640,67.6])
+  // The wheel eye and rear of the motor now share a long, unobstructed
+  // inlet. The diffuser discharges to a circumferential collector.
+  shell(casing,'叶顶机匣与无叶扩压器前壁',[
+    ...sample(36,shroud),[594,105],[597,138],
+    ...arc([597,138.1],[597,147.2],[604.8,154],[614,154]),
+    ...arc([614,157],[603,157],[594,149],[594,138]),
+    [591,104],...arc([591,103.9],[591,90],[572,85],[555,85])
+  ],bronze)
+  const back=cubic([614,145.5],[644,145.5],[663,56],[690,37])
+  const outer=cubic([614,154],[650,154],[676,67.6],[710,67.6])
   shell(casing,'扩压器后壁和集气腔内锥',[
-    [550,105],[546.5,138],
-    ...arc([546.5,138.1],[546.5,142.2],[550,145.5],[554,145.5]),
+    [610,105],[606.5,138],
+    ...arc([606.5,138.1],[606.5,142.2],[610,145.5],[614,145.5]),
     ...vaneStations.map(back).slice(1),
-    ...arc([624,37],[640.2,26.8],[657,10],[657,.1]).slice(1),
-    ...arc([653,.1],[653,9],[636,24.5],[621,34]),
-    ...arc([621,34],[605,44.13],[594,77],[590,77]).slice(1),
-    ...arc([590,77],[586,77],[587,16],[595,12]).slice(1),
-    [582,12],[582,19],
-    ...arc([582,22],[582,53],[568,141],[555,141]),[551,141],[549,137.5],[553.5,105]
+    ...arc([690,37],[705,26.45],[719,10],[719,.1]).slice(1),
+    ...arc([715,.1],[715,9],[700,25],[687,34]),
+    ...arc([687,34],[668,47],[661,23],[647,23]).slice(1),
+    [642,23],[642,19],[627,19],
+    ...arc([627,21],[627,53],[625,124],[616,141]),[611,141],[609,137.5],[613.5,105]
   ],dark)
   const vanes=sweptBlade(20,8,(u,h,side)=>{
     const t=.055+u*.57
@@ -295,20 +328,20 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     return at(lerp(x0,x1,h),lerp(r0,r1,h),theta)
   })
   radial(casing,'集气腔转向导叶',vanes,sky,16)
-  sleeve(compressor,'后轴承内圈',562.5,584,8.1,12,wheel,false)
-  sleeve(compressor,'后轴承外圈',562.5,582,12,19,steel,false)
-  sleeve(compressor,'后轴承封盖',584,595,.001,12,dark,false)
-  sleeve(compressor,'后轴承封严圈',564,566,19,19.8,gold,false)
-
+  sleeve(compressor,'后轴承内圈',622.5,644,8.1,12,wheel,false)
+  sleeve(compressor,'后轴承外圈',622.5,642,12,19,steel,false)
+  sleeve(compressor,'后轴承封盖',644,655,.001,12,dark,false)
+  sleeve(compressor,'后轴承封严圈',624,626,19,19.8,gold,false)
+  const dry=cubic([614,157],[652,157],[678,70],[710,70])
   shell(casing,'环形集气腔外壳',[
-    ...vaneStations.map(outer),[648,67.6],[648,70],...aftSkin
+    ...vaneStations.map(outer),[718,67.6],[718,70],...sample(48,t=>dry(1-t))
   ],gold)
-  const collar=([...aftTurn.slice(0,3)].reverse()).concat([aftSkin[aftSkin.length-2]])
-  shell(casing,'回弯外缘压环',[...collar,[collar[3][0]-.6,157],[collar[0][0]+.6,157]],silver)
-  bolts(casing,554,157,24,1.6,.95)
-  sleeve(casing,'中心管接合圈',648,base,67.6,70,steel)
-  shell(casing,'出口止口压环',[[643,70],[644,71.6],[649.5,71.6],[651,70]],silver)
-  sleeve(casing,'分合面密封带',651.2,652.4,70,70.4,seal)
+  sleeve(casing,'中心管接合圈',718,base,67.6,70,steel)
+  shell(casing,'出口止口压环',[[713,70],[714,71.6],[719.5,71.6],[721,70]],silver)
+  sleeve(casing,'分合面密封带',721.2,722.4,70,70.4,seal)
+  // Load paths through the dry space; none of these webs enters the air path.
+  shell(casing,'扩压器外支承圈',[[612,157],[612,skinR(612)-2.5],[616,skinR(616)-2.5],[616,157]],steel)
+  shell(casing,'中心管后支承圈',[[715,71.6],[719.5,71.6],[726,skinR(726)-2.5],[722,skinR(722)-2.5]],steel)
 
   let halfView=false
   function setSection(half:boolean){

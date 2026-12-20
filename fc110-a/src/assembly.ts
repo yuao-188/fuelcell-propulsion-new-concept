@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX,inletOffset,exhaustR} from './design'
+import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor,wrap} from './design'
 import {createMixer} from './mixer'
 import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts} from './circuit3d'
@@ -68,9 +68,13 @@ export function tooling(group:T.Group,half:boolean) {
 export function buildModule(i:number,half:boolean){
  const st=stages[i], {group:g,foil,duct,hood}=createMixer(i,half)
  const stack=createStack(i,half)
+ // The end band also serves as the step that picks up the next cold stream.
+ const {add,trim}=tooling(stack,half)
+ const a=st.span,b=st.ro
+ add('电堆后缘包覆压环',[[a-10,b],[a-8,b+1],[a-5,b+wrap-.5],[a-4,b+wrap],[a,b+wrap],[a,b]],trim)
  stack.position.x=st.pack
  g.add(stack);g.position.x=st.start
- g.name=st.name+'锥环电堆及前置混合器'
+ g.name=st.name+'环形电堆及前置混合器'
  return {g,stack,duct,hood,foil}
 }
 // Only the flow from the last stack enters this exhaust duct.
@@ -87,24 +91,22 @@ export function tailDuct(half:boolean){
 export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'join'='full'){
  const g=new T.Group(),{add,box,trim,deep,core,wall}=tooling(g,half)
  const start=extent==='heat'?stages[3].x:extent==='exit'?heatEnd:base
- const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[0].end+65:fairingX
+ const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[1].x:fairingX
  const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
  g.add(sleeve(start,stop,67.6,70,cuts,half,core,'反应气管系中心体'))
- if(extent==='heat'||extent==='exit'||extent==='join')return g
+ if(extent==='heat'||extent==='exit')return g
  const st=stages[0],front=base+40
  // Elliptical outer volute and concentric splitter nose, tangent at the seams.
  const arc=(xc:number,rc:number,a:number,b:number,sign=-1)=>Array.from({length:51},(_,j):Pt=>[xc+sign*a*Math.sin(Math.PI*j/50),rc+b*Math.cos(Math.PI*j/50)])
  const bronze=skin('#ba854b',.61,.32)
- add('一级自回流前弯外壁',[...arc(front,123.375,38,53.375),...arc(front,123.375,40,55.875).map(([x,r]):Pt=>[x,Math.max(70,r)]).reverse()],bronze)
- add('一级自回流前弯内壁',[...arc(front,124.12,17,19.88),...arc(front,124.12,15,17.88).reverse()],deep)
- const floor=(x:number)=>st.ri-2+inletOffset(st,x-st.start)
- const bend:Pt[]=[[front,floor(front)],...Array.from({length:49},(_,j):Pt=>{
-   const x=st.start+st.mixed+(st.pack-st.mixed)*j/48
-   return [x,floor(x)]
- })]
+ add('一级自回流前弯外壁',[...arc(front,113.75,38,43.75),...arc(front,115,40,compressor.seatR-115).reverse()],bronze)
+ add('一级自回流前弯内壁',[...arc(front,118.12,17,13.88),...arc(front,118.12,15,11.88).reverse()],deep)
+ const floor=(_x:number)=>st.ri-2
+ const bend:Pt[]=[[front,st.ri-2],[st.x,st.ri-2]]
  wall('一级回流隔壁',bend,2,deep)
+ if(extent==='join')return g
  const feed=ports.filter(p=>p.x>st.x&&p.x<st.end)
- g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级锥形短回流壁',st.slope))
+ g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级短回流壁',st.slope))
  for(const x of [front+44,st.x-32]){
    box('短回流密封环',x,x+4,70,72,trim)
    add('回流外阀座',[[x,floor(x)-2.24],[x,floor(x)],[x+4,floor(x+4)],[x+4,floor(x+4)-2.24]],trim)
@@ -116,6 +118,21 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
   const t=Math.PI*j/96
   return [a+(23+dr)*Math.sin(t),Math.min(147,70+(77+dr)*Math.cos(t))]
  })
- add('一级尾端分流弧面',[...turn(0),...turn(2).reverse()],deep)
+ const aft=turn(2)
+ add('一级尾端分流弧面',[...turn(0),...aft.slice().reverse()],deep)
+ // Bridge from the back of the return elbow to the common Ø148 inner wall.
+ // Use the actual sampled elbow edge for both sides of this transition.
+ const stage2=stages[1], land=a+stage2.mixed+stage2.diffuser
+ const fairing=(depth:number)=> {
+   const r=st.ri-depth
+   const k=aft.findIndex(p=>p[1]<r)
+   const p=aft[k-1],q=aft[k]
+   const x=p[0]+(q[0]-p[0])*(p[1]-r)/(p[1]-q[1])
+   return Array.from({length:61},(_,j):Pt=>{
+     const t=j/60,u=Math.min(1,t/.86)
+     return [x+(land-x)*t,r+(stage2.ri-st.ri)*u*u*(3-2*u)]
+   })
+ }
+ add('一级至二级中心体过渡壁',[...fairing(0),...fairing(1.6).reverse()],core)
  return g
 }

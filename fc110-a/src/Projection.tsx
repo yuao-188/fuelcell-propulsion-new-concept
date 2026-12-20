@@ -1,16 +1,16 @@
 import {useId} from 'react'
-import {fanD, envelopeD, stages, openArea} from './design'
+import {fanD, splitD, envelopeD, stages, openArea} from './design'
 import './projection.css'
 
 export default function Projection(){
  const key='fan'+useId().replace(/[^a-z0-9]/gi,'')
  const paint=(name:string)=>'url(#'+key+name+')'
- const outer=200, inner=outer*envelopeD/fanD
+ const outer=200, inner=outer*splitD/fanD
  const last=stages[stages.length-1], stack=outer*2*last.frontRo/fanD, bore=outer*2*last.frontRi/fanD
- const width=+((fanD-envelopeD)/2).toFixed(2), share=1-(envelopeD/fanD)**2
+ const width=+((fanD-splitD)/2).toFixed(2), share=1-(splitD/fanD)**2
  const at=(inner+outer)/2
  return <div className="b4-projection">
-  <svg viewBox="-217 -217 434 434" role="img" aria-label={`前端风扇直径 ${fanD} 毫米。四级压边直径 ${envelopeD.toFixed(2)} 毫米，单边留出 ${width} 毫米。`}>
+  <svg viewBox="-217 -217 434 434" role="img" aria-label={`前端风扇直径 ${fanD} 毫米。内外涵分隔直径 ${splitD} 毫米，单边留出 ${width} 毫米。`}>
    <defs>
     <linearGradient id={key+"lip"} x1=".15" y1="0" x2=".78" y2=".95">
       <stop stopColor="#76929b"/><stop offset=".24" stopColor="#f8ffff"/><stop offset=".43" stopColor="#91a4af"/><stop offset=".64" stopColor="#e7eff1"/><stop offset="1" stopColor="#697f8d"/>
@@ -34,7 +34,8 @@ export default function Projection(){
      <path d="M18 -98 Q36 -138 69 -187" stroke="#125c64" strokeOpacity=".2" strokeWidth=".8" fill="none"/>
    </g>)}
    <circle r={outer} fill="none" stroke="#0a7071" strokeWidth="2"/>
-   <circle r={inner} fill="#d9a259" stroke="#90531f" strokeWidth="1.5"/>
+   <circle r={inner} fill="#e9f3f4" stroke="#defafa" strokeWidth="1.05" strokeDasharray="3 2"/>
+   <circle r={outer*envelopeD/fanD} fill="#d9a259" stroke="#90531f" strokeWidth=".7"/>
 
    <circle r={stack} fill={paint('core')} stroke="#354d59" strokeWidth="1.7"/>
    <circle r={(stack+bore)/2} fill="none" stroke="#344654" strokeDasharray={`0.67 ${Math.PI*(stack+bore)/204-.67}`} strokeWidth={stack-bore-5}/>
@@ -50,16 +51,16 @@ export default function Projection(){
    </g>
   </svg>
   <div className="bp-read">
-    <div className="bp-title">按压边外径计算的外环面积</div>
+    <div className="bp-title">外涵投影面积</div>
     <div className="bp-amount">{openArea.toFixed(3)} <small>m²</small></div>
     <div className="bp-percent">占风扇圆盘的 <strong>{(100*share).toFixed(1)}%</strong></div>
     <div className="bp-key">
      <div><i/>风扇叶尖<b>Φ{fanD}</b></div>
-     <div><i/>四级压边外径<b>Φ{envelopeD.toFixed(2)}</b></div>
+     <div><i/>内外涵分隔直径<b>Φ{splitD}</b></div>
      <div><i/>末级电堆前端<b>Φ{(last.frontRo*2).toFixed(2)}</b></div>
      <div><i/>单边净宽<b>{width} mm</b></div>
     </div>
-    <div className="bp-note">以四级压边为投影边界，未计入局部接管。</div>
+    <div className="bp-note">虚线为分隔参考圆，末级包覆外径 Φ{envelopeD} mm。</div>
   </div>
  </div>
 }

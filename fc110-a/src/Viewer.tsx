@@ -15,20 +15,20 @@ const preset=(s:State)=>{
  const fit=(target:number[],width:number,height:number,angle:number[]=[-.35,.23,1])=>({target,width,height,angle})
  switch(s.mode){
   case 'front':
-   if(s.lens==='join')return fit([530,0,0],724,478,[-.12,.095,1])
-   if(s.lens==='wheel')return s.layers.motor?fit([436,0,0],612,490,[-.33,.17,1]):fit([535,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
+   if(s.lens==='join')return fit([550,0,0],816,495,[-.12,.095,1])
+   if(s.lens==='wheel')return s.layers.motor?fit([455,0,0],690,493,[-.33,.17,1]):fit([566,0,0],505,s.layers.compressorCase?475:368,[-1.32,.34,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
    return fit([350,0,0],1300,1530,[.87,.26,1])
-  case 'pair':return fit([1094,0,s.half?-36:0],1110,665,[-.29,.19,1])
-  case 'single':return fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
+  case 'pair':return fit([(base+stages[1].end)/2,0,s.half?-24:0],825,529,[-.29,.19,1])
+  case 'single':return s.lens==='split'?fit([x+span/2+3,midR,0],39,24,[-.15,.18,1]):fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
   case 'gas':
    if(s.lens==='separator')return fit([tail+90,0,-30],408,286,[.44,.18,1])
    if(s.lens==='connections')return s.layers.cells?fit([x+span/2,midR,0],span*1.87,Math.max(245,ro*1.18),[-.056,.065,1]):fit([x+span/2,0,0],ro*3.5,ro*2.65,[-.9,.23,1])
-   return fit([1660,0,0],2470,798,[.38,.25,1])
+   return fit([(base+end)/2,0,0],1830,730,[.38,.25,1])
   case 'heat':
    if(s.lens==='web')return fit([tail+46,0,0],720,660,[1,.15,.4])
    if(s.lens==='nozzle')return fit([nozzleX+56,0,0],735,656,[.86,.23,1])
-   return fit([tail-58,0,0],891,685,[-.55,.23,1])
+   return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
    if(s.lens==='sector')return fit([pack/2+lead/2,midR+(s.idx===3?6:1),-4],pack*1.64,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+27,r-5,0],244,182,[1,.62,.32])
@@ -37,13 +37,13 @@ const preset=(s:State)=>{
   case 'return':
    if(s.lens==='near')return fit([base+76,133,0],336,244,[.06,.085,1])
    if(s.lens==='split')return fit([stages[0].end+47,133,0],338,245,[.05,.082,1])
-   return fit([base+300,0,-34],835,573,[-.13,.15,1])
+   return fit([base+237,0,-34],640,520,[-.13,.15,1])
   case 'flow':
-   if(s.step===1)return fit([base+282,126,0],790,370)
-   if(s.step===2)return fit([1660,0,0],2070,753)
+   if(s.step===1)return fit([base+219,118,0],571,319)
+   if(s.step===2)return fit([(base+tail)/2,0,0],1490,650)
    if(s.step===3)return fit([tail+22,0,0],816,645)
-   return fit([1710,0,0],2470,895)
-  default:return s.pose==='iso'?fit([1255,-25,-32],3140,1600,[-.41,.19,1]):fit([end/2,0,0],end+230,1500)
+   return fit([(base+end)/2,0,0],1740,715)
+  default:return s.pose==='iso'?fit([end*.445,-25,-32],end+350,1510,[-.41,.19,1]):fit([end/2,0,0],end+230,1500)
  }
 }
 function free(g:T.Object3D){
@@ -70,7 +70,7 @@ export default function Viewer({s}:{s:State}){
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
   const eco=/swiftshader|llvmpipe|software|warp/i.test(String(info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
   el.appendChild(renderer.domElement)
-  renderer.domElement.setAttribute('aria-label','FC110 四级锥环燃料电池发动机三维视图')
+  renderer.domElement.setAttribute('aria-label','FC110 四级环形燃料电池发动机三维视图')
   const trace=document.createElement('canvas')
   trace.style.pointerEvents='none';el.appendChild(trace)
   const pen=trace.getContext('2d')!
@@ -147,11 +147,12 @@ export default function Viewer({s}:{s:State}){
     }else if(mode==='front'&&lens==='join'){
       if(l.pipes)cached('corejoin'+half,()=>pipes(half,'join'))
       if(l.lines)cached('inlet'+half,()=>intakeConnection(half))
+      if(l.casing)cached('first-inlet'+half,()=>{const m=createMixer(0,half);m.group.position.x=base;return m.group})
     }else if(mode!=='front'){
       if((installed||heat&&lens!=='web')&&l.nozzle)cached('exit'+half,()=>createNozzle(half))
       if(l.tailDuct&&(installed||heat&&lens==='assembly'))cached('duct'+half,()=>tailDuct(half))
       const rear=heat||flow||gasView&&lens==='separator'
-      if(flow||single||pair||gasView||heat&&lens!=='nozzle'||(installed||rec)&&l.lines){
+      if(flow||single&&lens!=='split'||pair||gasView||heat&&lens!=='nozzle'||(installed||rec)&&l.lines){
        const first=heat&&lens==='assembly'?-3:rear?-2:pair||rec?0:single||gasView&&lens==='connections'?idx:-1
        const last=pair?1:first
        const cut=half&&(!gasView||l.cells)

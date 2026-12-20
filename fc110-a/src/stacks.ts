@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {stages} from './design'
 import {headersFor,sectors,nozzleR} from './headers'
-import {Surface,slotField,apertureMap,textureSpan,type V} from './plateFields'
+import {Surface,slotField,apertureMap,sectionMap,textureSpan,type V} from './plateFields'
 
 const silver='#b7c9d2', highlights='#deeaee', graphite='#35454f', dark='#172731', steel='#748c98'
 const tau=Math.PI*2
 const neck=5
 
 // Filter a single circumferential pitch when individual bevels project to
-// fractions of a pixel. The two conical skins use the exact sector boundaries.
+// fractions of a pixel. The two cylindrical skins use the exact sector boundaries.
 function relief(){
  const data=new Uint8Array(64*4)
  for(let j=0;j<64;j++){
@@ -25,21 +25,17 @@ function relief(){
 // All coordinates in the stack are local, x=0 at its front face. The axial
 // section cuts two actual cooling rows through the full active length.
 export function createStack(i:number,half:boolean) {
- const {ri,ro,n,name,holes,span,width,height,rise,outerRise,midR,innerAt,liftAt,outerLiftAt,slope}=stages[i]
- // Radii in the machining profiles use the trailing plane as their datum.
- // All offsets are radial; changing x never scales the webs or the grooves.
- const at=(x:number,r:number,t:number):V=>{
-   // Offsets are measured from whichever wall the rim or skin follows.
-   const local=r+(r<(ri+ro)/2?liftAt(x):outerLiftAt(x))
-   return [x,local*Math.cos(t),-local*Math.sin(t)]
- }
- const h=slotField(i),{breadth,breadthAt,halfAngle,edge,rows,stations,throat}=h
+ const {ri,ro,n,name,holes,outletHoles,span,width,height,midR}=stages[i]
+ const at=(x:number,r:number,t:number):V=>[x,r*Math.cos(t),-r*Math.sin(t)]
+ const h=slotField(i),{breadth,halfAngle,edge,stations}=h
  const root=new T.Group()
- root.name=name+' · 整体锥环电堆'
- root.userData={packCount:1,cellsPerPack:n,channelCountPerCell:holes,channelLength:Math.hypot(span,(rise+outerRise)/2),axialLength:span,
-   nominalWidth:width,nominalHeight:height,clearAreaMm2:n*holes*width*height}
+ root.name=name+' · 整体环形电堆'
+ root.userData={packCount:1,cellsPerPack:n,channelCountPerCell:holes,outletChannelsPerCell:outletHoles,
+   splitAt:h.split,axialLength:span,nominalWidth:width,outletWidth:width/2,nominalHeight:height,
+   clearAreaMm2:n*holes*width*height}
  const {cells,lands}=sectors(i)
  const fine=new Surface(),coarse=new Surface()
+ const grooves=new Surface(),plane=new Surface(),closedEnds=[new Surface(),new Surface()]
  const ends=[new Surface(),new Surface()],body=new Surface(),trim=new Surface(),cut=new Surface()
 
  // A slight two-sided rebate catches the light along each graphite plate.
@@ -56,14 +52,14 @@ export function createStack(i:number,half:boolean) {
    const theta=(f:number)=>a+(f-u)*da
    const tex=(f:number)=>.5+(f-.5)*da*midR/textureSpan
    for(const x of [0,span]){
-     const end=ends[x?1:0]
+     const end=ends[x?1:0],count=x?outletHoles:holes
      // The two half slots adjacent to the cut are modelled as open ends.
      const k=half&&u===.5?.5+halfAngle/da:u
      const j=half&&v===.5?.5-halfAngle/da:v
      const t=end.vertex(at(x,ri+edge,theta(k)),'#ffffff',tex(k),0)
      end.vertex(at(x,ri+edge,theta(j)),'#ffffff',tex(j),0)
-     end.vertex(at(x,ro-edge,theta(j)),'#ffffff',tex(j),1)
-     end.vertex(at(x,ro-edge,theta(k)),'#ffffff',tex(k),1)
+     end.vertex(at(x,ro-edge,theta(j)),'#ffffff',tex(j),count)
+     end.vertex(at(x,ro-edge,theta(k)),'#ffffff',tex(k),count)
      end.indices.push(t,t+1,t+2,t,t+2,t+3)
    }
    for(const [radius,dir] of [[ri,1],[ro,-1]]){
@@ -107,12 +103,12 @@ export function createStack(i:number,half:boolean) {
    }
    const y=ri+.36,mid=(a+b)/2,hw=(b-a)/2
    // Develop the key using the true transverse distance to the tap axis.
-   // Its two ends have different tangential widths; the socket is a circle.
-   const rim=(x:number,z:number)=>at(x,y,mid+Math.asin(z/(y+liftAt(x))))
+   // Each socket is circular in the transverse plane.
+   const rim=(x:number,z:number)=>at(x,y,mid+Math.asin(z/y))
    const v=(x:number,z:number)=>new T.Vector2(x,z)
-   const top=(x:number)=>(y+liftAt(x))*Math.sin(hw)
+   const top=y*Math.sin(hw)
    const last=span-neck
-   const site=[v(neck,-top(neck)),v(last,-top(last)),v(last,top(last)),v(neck,top(neck))]
+   const site=[v(neck,-top),v(last,-top),v(last,top),v(neck,top)]
    const socket=nozzleR+.33
    const circle=(j:number,d:number)=>v(tap+d*Math.cos(j*tau/32),d*Math.sin(j*tau/32))
    const bore=Array.from({length:32},(_,j)=>circle(j,socket+.32))
@@ -147,36 +143,67 @@ export function createStack(i:number,half:boolean) {
  }
  if(half) for(const sign of [-1,1]){
    const p=(x:number,d:number,a=0):V=>{
-     const local=innerAt(x)+d
+     const local=ri+d
      return [x,sign*local*Math.cos(a),-local*Math.sin(a)]
    }
-   // Open each axial groove, exposing the two radial walls and dark graphite
-   // floor. The open ends join the perforated faces without an end cap.
-   for(let k=0;k<stations.length-1;k++){
-     const x=stations[k],xx=stations[k+1]
-     const q=(x:number,u:number,a=0)=>p(x,throat(x,u),a)
-     let prev=0
-     for(const {low,high} of rows){
-       cut.quad(q(x,prev),q(xx,prev),q(xx,low),q(x,low),'#718791','#a2b3ba')
-       cut.quad(q(x,low),q(xx,low),q(xx,low,halfAngle),q(x,low,halfAngle),'#687e89','#253843')
-       cut.quad(q(x,high),q(xx,high),q(xx,high,halfAngle),q(x,high,halfAngle),'#9aafb7','#21343d')
-       cut.quad(q(x,low,halfAngle),q(xx,low,halfAngle),q(xx,high,halfAngle),q(x,high,halfAngle),'#11212a','#182935')
-       prev=high
+   // The section remains open at both ends. Two halves of the inlet
+   // floor share an edge up to the nose, where a solid divider starts.
+   const section=stations.map(h.section)
+   for(let k=0;k<section.length-1;k++){
+     const {x,rows,margin}=section[k], {x:xx,rows:next,margin:mm}=section[k+1]
+     const sheet=(low:number,high:number,L:number,H:number,col:string,end=col,angle=0)=>{
+       grooves.quad(p(x,low,angle),p(xx,L,angle),p(xx,H,angle),p(x,high,angle),col,end)
      }
-     cut.quad(q(x,prev),q(xx,prev),q(xx,1),q(x,1),steel)
+     const wall=(d:number,D:number,col:string)=>{
+       grooves.quad(p(x,d),p(xx,D),p(xx,D,halfAngle),p(x,d,halfAngle),col,'#253843')
+     }
+     let prev=margin, last=mm
+     for(let j=0;j<rows.length;j++){
+       const r=rows[j],s=next[j]
+       sheet(prev,r.low,last,s.low,'#718791','#a2b3ba')
+       wall(r.low,s.low,'#687e89')
+       wall(r.high,s.high,'#9aafb7')
+       sheet(r.low,r.a,s.low,s.a,'#11212a','#182935',halfAngle)
+       sheet(r.b,r.high,s.b,s.high,'#182935','#11212a',halfAngle)
+       if(x>=h.split){
+         wall(r.a,s.a,'#9aafb7')
+         wall(r.b,s.b,'#687e89')
+         if(x===h.split){
+           const start=grooves.vertex(p(x,r.a),highlights)
+           grooves.vertex(p(xx,s.a),silver);grooves.vertex(p(xx,s.b),silver)
+           grooves.indices.push(start,start+1,start+2)
+         }else sheet(r.a,r.b,s.a,s.b,'#a3b7c0','#bfd0d7')
+       }
+       prev=r.high;last=s.high
+     }
+     sheet(prev,breadth-margin,last,breadth-mm,steel)
+     const station=(x:number,d:number,v:number)=>plane.vertex(p(x,d),'#ffffff',x/span,v)
+     const index=station(x,margin,0)
+     station(xx,mm,0);station(xx,breadth-mm,holes);station(x,breadth-margin,holes)
+     plane.indices.push(index,index+1,index+2,index,index+2,index+3)
    }
-   for(const x of [0,span]){
-     let prev=0
-     for(const {low,high} of [...rows,{low:1,high:1}]){
-       const a=throat(x,prev),b=throat(x,low)
-       cut.quad(p(x,a),p(x,b),p(x,b,halfAngle),p(x,a,halfAngle),steel)
+   for(const {x,rows,margin} of [section[0],section[section.length-1]]){
+     const close=(a:number,b:number)=>grooves.quad(p(x,a),p(x,b),p(x,b,halfAngle),p(x,a,halfAngle),steel)
+     let prev=margin
+     for(const {low,a,b,high} of rows){
+       close(prev,low)
+       if(b>a)close(a,b)
        prev=high
      }
+     close(prev,breadth-margin)
+     // At a distance the half channel has a filtered end face as well.
+     const face=closedEnds[x?1:0], count=x?outletHoles:holes
+     const w=.5+height/(2*textureSpan)
+     const t=face.vertex(p(x,margin),'#ffffff',.5,0)
+     face.vertex(p(x,margin,halfAngle),'#ffffff',w,0)
+     face.vertex(p(x,breadth-margin,halfAngle),'#ffffff',w,count)
+     face.vertex(p(x,breadth-margin),'#ffffff',.5,count)
+     face.indices.push(t,t+1,t+2,t,t+2,t+3)
    }
    // The four annular headers sit only in the relieved margins. Small polished
    // liners stay visible when the reaction-gas overlay is switched off.
    for(const outer of [false,true]){
-     const V2=(x:number,d:number)=>new T.Vector2(x,outer?breadthAt(x)-d:d)
+     const V2=(x:number,d:number)=>new T.Vector2(x,outer?breadth-d:d)
      const polygon=(g:Surface,profile:T.Vector2[],holes:T.Vector2[][],col:string)=>{
        const triangles=T.ShapeUtils.triangulateShape(profile,holes)
        const points=[...profile,...holes.flat()].map(u=>g.vertex(p(u.x,u.y),col))
@@ -192,17 +219,9 @@ export function createStack(i:number,half:boolean) {
        ...stations.filter(x=>x>=neck&&x<=span-neck).reverse().map(x=>V2(x,h.land(x)))]
      const openings:T.Vector2[][]=[]
      for(const c of headersFor(i).filter(t=>(t.h>breadth/2)===outer)){
-       // Cancel the conical lift across the aperture itself. The gallery and
-       // its seat then have the same circular section in the global XY plane.
-       // Header h is specified at the rear plane. Preserve its distance from
-       // the corresponding wall at the port's own station.
-       const centerHeight=c.h+(outer?breadthAt(c.x)-breadth:0)
-       const circle=(k:number,r:number)=>{
-         const t=tau*k/40, dx=r*Math.cos(t)
-         return new T.Vector2(c.x+dx,centerHeight+r*Math.sin(t)+dx*slope)
-       }
+       const circle=(k:number,r:number)=>new T.Vector2(c.x+r*Math.cos(tau*k/40),c.h+r*Math.sin(tau*k/40))
        openings.push(Array.from({length:40},(_,j)=>circle(j,c.r+.53)))
-       const pt=(j:number,d:number,z=0):V=>{const w=circle(j,d);return [w.x,(innerAt(w.x)+w.y)*sign,z]}
+       const pt=(j:number,d:number,z=0):V=>{const w=circle(j,d);return [w.x,(ri+w.y)*sign,z]}
        for(let j=0;j<40;j++){
          const a=c.r+.04
          trim.quad(pt(j,a),pt(j+1,a),pt(j+1,a+.28),pt(j,a+.28),highlights)
@@ -220,11 +239,25 @@ export function createStack(i:number,half:boolean) {
  const bevels=fine.add(root,'石墨叠片倒角',.43,.38)
  const filtered=coarse.add(root,'周向叠片远景',.40,.43,relief())
  filtered.visible=false
- ends[0].add(root,'前端面 · '+holes+' 排冷却孔',.30,.46,apertureMap(i,0))
- ends[1].add(root,'后端面 · '+holes+' 排冷却孔',.30,.46,apertureMap(i,span))
- if(half)cut.add(root,'轴向半剖 · 沿母线贯通冷却流道',.25,.45)
+ const far:T.Mesh[]=[]
+ for(const [idx,count] of [holes,outletHoles].entries()){
+   const map=apertureMap(i,idx*span)
+   const label=(idx?'后端面 · ':'前端面 · ')+count+' 排冷却孔'
+   ends[idx].add(root,label,.30,.46,map)
+   if(half)far.push(closedEnds[idx].add(root,label+'远景',.30,.46,map))
+ }
+ if(half){
+   cut.add(root,'轴向半剖 · 四角气口及密封边',.25,.45)
+   far.push(plane.add(root,'轴向半剖 · 分流槽远景',.26,.45,sectionMap(i)))
+   for(const mesh of far)mesh.visible=false
+ }
+ const detailed=half?grooves.add(root,'轴向半剖 · 单孔分叉及双出口',.25,.45):null
  return Object.assign(root,{setScaleDetail(pxPerMM:number){
-    bevels.visible=pxPerMM*(ro+outerRise*.5)*tau*.95/n>6
+    bevels.visible=pxPerMM*ro*tau*.95/n>6
     filtered.visible=!bevels.visible
+    if(detailed){
+      detailed.visible=pxPerMM*h.pitchAt(0)/2>3.6
+      for(const mesh of far)mesh.visible=!detailed.visible
+    }
  }})
 }
