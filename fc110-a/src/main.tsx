@@ -6,7 +6,7 @@ import Flow from './Flow'
 import Circuit from './Circuit'
 import {lineColors,lineNames} from './circuit3d'
 import Projection from './Projection'
-import {Mode,Lens,State,Pose,Layers as Parts,labels,stages,PackLayers,packLayers,visiblePack,defaults,palette,layerNames,phases,base,end,stackLength,coolingLength,largestStackD,wrap,splitD,compressor,fanD} from './design'
+import {Mode,Lens,State,Pose,Layers as Parts,labels,stages,PackLayers,packLayers,visiblePack,defaults,palette,layerNames,phases,base,end,stackLength,coolingLength,largestStackD,wrap,splitD,compressor,fanD,drive} from './design'
 import './styles.css'
 
 const tabs=[
@@ -14,23 +14,23 @@ const tabs=[
 ] as const
 function address():Mode{
  const id=location.hash.slice(1)
- if(id==='compressor'||id==='buffer')return 'front'
+ if(id==='compressor'||id==='buffer'||id==='motor')return 'front'
  if(id==='channels')return 'single'
  if(id==='frustum'||id==='profile')return 'overview'
  return id==='projection'?'overview':tabs.find(t=>t[0]===id)?.[0]||'overview'
 }
 const lenses:Partial<Record<Mode,Lens[]>>={
- front:['assembly','fan','join','buffer','wheel'],return:['assembly','near','split'],ejector:['sector','ring','lobes','assembly'],
+ front:['assembly','fan','join','drive','buffer','wheel'],return:['assembly','near','split'],ejector:['sector','ring','lobes','assembly'],
  gas:['assembly','connections','separator','diagram'],heat:['web','assembly','nozzle']
 }
-const opt:Record<Lens,string>={assembly:'安装位置',sector:'轴向剖面',lobes:'波瓣尾缘',ring:'完整环道',near:'前端回弯',split:'堆后分流',wheel:'离心叶轮',join:'轴心进气',buffer:'堆前增压',fan:'风扇静叶',heat:'液氢预热',connections:'四角接口',separator:'分水回氢',diagram:'系统原理图',web:'蛛网管束',nozzle:'固定短喷口'}
+const opt:Record<Lens,string>={assembly:'安装位置',sector:'轴向剖面',lobes:'波瓣尾缘',ring:'完整环道',near:'前端回弯',split:'堆后分流',wheel:'离心叶轮',join:'端盖进气',drive:'电机绕组',buffer:'堆前增压',fan:'风扇静叶',heat:'液氢预热',connections:'四角接口',separator:'分水回氢',diagram:'系统原理图',web:'蛛网管束',nozzle:'固定短喷口'}
 // Keep the compact stage visible from both sides when inspecting it on its own.
-const bufferVisibility=(lens:Lens)=>({inlet:lens!=='buffer',pipes:lens!=='buffer',casing:lens!=='buffer'})
+const detailVisibility=(lens:Lens)=>({skin:lens!=='drive',caps:lens!=='drive',inlet:lens!=='buffer',pipes:lens!=='buffer',casing:lens!=='buffer'})
 function init(mode:Mode):State{
  const sideProfile=mode==='overview'&&['#frustum','#profile'].includes(location.hash)
- const lens=mode==='single'&&location.hash==='#channels'?'split':mode==='front'&&location.hash==='#compressor'?'join':mode==='front'&&location.hash==='#buffer'?'buffer':lenses[mode]?.[0]||'assembly'
- const layers={...defaults,cells:mode!=='gas',lines:mode!=='return'&&mode!=='flow',...bufferVisibility(lens)}
- return {mode,packs:[{...visiblePack},{...visiblePack}],transparent:false,services:lineNames.map((_,i)=>mode!=='heat'||i===2||i===4),lens,pose:sideProfile||mode==='return'||mode==='flow'||lens==='join'?'side':'iso',idx:mode==='ejector'?1:0,half:!sideProfile&&!['gas','heat'].includes(mode),traces:mode==='flow'||mode==='return',layers,reset:0,playing:true,speed:1,step:0}
+ const lens=mode==='single'&&location.hash==='#channels'?'split':mode==='front'&&location.hash==='#compressor'?'join':mode==='front'&&location.hash==='#buffer'?'buffer':mode==='front'&&location.hash==='#motor'?'drive':lenses[mode]?.[0]||'assembly'
+ const layers={...defaults,cells:mode!=='gas',lines:mode!=='return'&&mode!=='flow',...detailVisibility(lens)}
+ return {mode,packs:[{...visiblePack},{...visiblePack}],transparent:false,services:lineNames.map((_,i)=>mode!=='heat'||i===2||i===4),lens,pose:sideProfile||mode==='return'||mode==='flow'||lens==='join'?'side':'iso',idx:mode==='ejector'?1:0,half:!sideProfile&&lens!=='drive'&&!['gas','heat'].includes(mode),traces:mode==='flow'||mode==='return',layers,reset:0,playing:true,speed:1,step:0}
 }
 function Seq({values,chosen,on,aria}:{values:string[],chosen:number,on:(i:number)=>void,aria:string}){
  return <div className="seq" role="group" aria-label={aria}>{values.map((v,i)=><button key={v} aria-pressed={i===chosen} onClick={()=>on(i)}>{v}</button>)}</div>
@@ -52,7 +52,7 @@ function Dimensions({close}:{close:()=>void}){
  <table><thead><tr>{['级次','入口数','出口数','入口宽','出口宽','整级面积 cm²'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
  <p>模型在堆长中点布置分流脊。每条入口流道分为两条等宽出口流道，孔宽由方案 C 的有效流通面积、片数和中径孔高折算。</p>
- <h3>前后端组件</h3><p>风扇 Φ{fanD}，整流锥中心开口 Φ{compressor.mouthD}。空气穿过主电机 Φ{compressor.passageD} 空心轴，进入一级堆前缓冲段的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
+ <h3>前后端组件</h3><p>风扇 Φ{fanD}，主电机实心轴 Φ{2*drive.shaftR}，前后端盖各开 {drive.vents} 个通风窗。空气从风扇后方进入，经前端盖、转子通风槽和后端盖汇入集气腔，再进入一级堆前的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
  </article></div>
 }
 function App(){
@@ -63,7 +63,7 @@ function App(){
  const home=m==='overview',front=m==='front',pair=m==='pair',rec=m==='return',single=m==='single',flow=m==='flow',ej=m==='ejector',gas=m==='gas',heat=m==='heat'
  const flatFlow=flow&&flat,projected=home&&projection,view3D=!flatFlow&&!projected&&lens!=='diagram'
  const d=stages[idx],opts=lenses[m]
- const captions:Record<Mode,string>={overview:'四级环形燃料电池发动机',front:lens==='join'?'轴心进气与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'环形电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':lens==='web'?'双层蛛网式换热管路':'固定式收敛喷口',flow:phases[s.step]}
+ const captions:Record<Mode,string>={overview:'四级环形燃料电池发动机',front:lens==='join'?'端盖进气与堆前增压':lens==='drive'?(l.caps?'主电机 · 铜绕组与通风端盖':'主电机 · 定子铜绕组'):lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'环形电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':lens==='web'?'双层蛛网式换热管路':'固定式收敛喷口',flow:phases[s.step]}
  useEffect(()=>{
    function change(){const id=address();set(prev=>({...init(id),speed:prev.speed}));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
    function key(e:KeyboardEvent){if(e.key==='Escape'){measure(false);expand(false)}}
@@ -73,9 +73,9 @@ function App(){
  useEffect(()=>{document.querySelector('nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})},[m])
  function look(a:Lens){
    const start=init(m)
-   const cut=!['fan','ring','web','separator','diagram'].includes(a)&&!(gas&&a==='assembly')
+   const cut=!['drive','fan','ring','web','separator','diagram'].includes(a)&&!(gas&&a==='assembly')
    patch({...start,lens:a,idx,speed:s.speed,half:cut,pose:a==='connections'||a==='join'||rec?'side':'iso',
-     services:lineNames.map((_,i)=>a!=='web'||i===2||i===4),layers:{...start.layers,...bufferVisibility(a),cells:gas?a==='connections':true,motor:a!=='wheel',compressorCase:a!=='wheel',nacelle:a!=='fan'}})
+     services:lineNames.map((_,i)=>a!=='web'||i===2||i===4),layers:{...start.layers,...detailVisibility(a),cells:gas?a==='connections':true,motor:a!=='wheel',compressorCase:a!=='wheel',nacelle:a!=='fan'}})
  }
  const toggle=(k:keyof Parts)=>patch({layers:{...l,[k]:!l[k]}})
  function list(keys:(keyof Parts)[]){
@@ -84,7 +84,7 @@ function App(){
  const play=<div className="flex"><button className="play" onClick={()=>patch({playing:!s.playing})}>{s.playing?<Pause size={15}/>:<Play size={15}/>}{s.playing?'暂停':'播放'}</button><Seq aria="播放速度" values={['0.5×','1×','2×']} chosen={[.5,1,2].indexOf(s.speed)} on={n=>patch({speed:[.5,1,2][n]})}/></div>
  const service=(each:number[])=> <div className="services">{each.map(i=><div key={i} style={{'--line':lineColors[i]} as React.CSSProperties}><label><input type="checkbox" checked={s.services[i]} onChange={()=>patch({services:s.services.map((v,j)=>i===j?!v:v)})}/><i/>{lineNames[i]}</label><button onClick={()=>patch({services:s.services.map((_,j)=>each.filter(k=>s.services[k]).length===1&&s.services[i]||j===i)})}>{s.services[i]&&each.filter(k=>s.services[k]).length===1?'还原':'单独'}</button></div>)}</div>
  function packToggle(k:keyof PackLayers,i:number){patch({packs:s.packs.map((p,j)=>i===j?{...p,[k]:!p[k]}:p)})}
- const sizeInfo=single?[['外径 / 内径',2*d.ro+' / '+2*d.ri+' mm'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],['波瓣段 / 初混段','45 / 20 mm'],[idx?'取气台阶净高':'进气环隙',idx?d.netStep+' mm':(d.ro-compressor.seatR)+' mm'],['连续扩压段',d.diffuser.toFixed(2)+' mm']]:lens==='join'?[['整流锥中心开口',compressor.mouthD+' mm'],['电机轴心通径',compressor.passageD+' mm'],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['最大电堆外径',largestStackD+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
+ const sizeInfo=single?[['外径 / 内径',2*d.ro+' / '+2*d.ri+' mm'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],['波瓣段 / 初混段','45 / 20 mm'],[idx?'取气台阶净高':'进气环隙',idx?d.netStep+' mm':(d.ro-compressor.seatR)+' mm'],['连续扩压段',d.diffuser.toFixed(2)+' mm']]:lens==='drive'?[['实心轴直径',2*drive.shaftR+' mm'],['前 / 后端盖通风窗',drive.vents+' / '+drive.vents],['通风窗径向高度',drive.slotHi-drive.slotLo+' mm'],['定子线圈组数',drive.vents+' 组']]:lens==='join'?[['主电机实心轴直径',2*drive.shaftR+' mm'],['前 / 后端盖通风窗',drive.vents+' / '+drive.vents],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['最大电堆外径',largestStackD+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
 
  return <div className={'app'+(large?' cinema':'')}>
   <header><div className="brand"><Aperture size={27}/></div><h1>氢能燃料电池发动机</h1><span className="mark">FC110 · C</span>
@@ -102,7 +102,7 @@ function App(){
    </div>
   </div>
   <aside key={m} aria-label="观察设置"><div className="aside-head"><SlidersHorizontal size={20}/><h2>观察设置</h2></div>
-   {opts&&<Block title="观察位置"><div className={opts.length===5?'lens lens-front':opts.length===4?'lens':''}><Seq aria="观察位置" values={opts.map(k=>k==='assembly'?(front?'前端总成':rec?'全回路':gas?'全部管路':heat?'尾段总成':opt[k]):opt[k])} chosen={opts.indexOf(lens)} on={j=>look(opts[j])}/></div></Block>}
+   {opts&&<Block title="观察位置"><div className={front?'lens lens-front':opts.length===4?'lens':''}><Seq aria="观察位置" values={opts.map(k=>k==='assembly'?(front?'前端总成':rec?'全回路':gas?'全部管路':heat?'尾段总成':opt[k]):opt[k])} chosen={opts.indexOf(lens)} on={j=>look(opts[j])}/></div></Block>}
    {(ej||single||gas&&lens==='connections')&&<Block title="电堆级次"><Seq aria="电堆级次" values={labels} chosen={idx} on={i=>patch({idx:i})}/></Block>}
    {flow&&<><Block title="展示方式"><Seq aria="展示方式" values={['气路原理图','三维剖面']} chosen={flat?0:1} on={j=>diagram(!j)}/></Block>
    <Block title="气流路径"><div className="phases">{phases.map((v,i)=><button key={i} aria-pressed={s.step===i} onClick={()=>patch({step:i})}><span>0{i+1}</span>{v}</button>)}</div><div style={{marginTop:16}}>{play}</div></Block></>}
@@ -111,7 +111,7 @@ function App(){
    </Block>}
    {rec&&half&&<section className="block motion"><label><input type="checkbox" checked={s.traces} onChange={()=>patch({traces:!s.traces})}/>显示自回流路径</label>{s.traces&&play}</section>}
    {home&&!projected&&<Block title="部件显隐">{list(['nacelle','adapter','inlet','compressorCase','compressor','casing','mix','cells','pipes','lines','tailDuct','nozzle'])}</Block>}
-   {front&&<Block title="部件显隐">{list(lens==='join'?['fan','motor','adapter','inlet','compressorCase','compressor','pipes','lines','casing']:lens==='buffer'?['inlet','compressorCase','compressor','pipes','lines','casing']:lens==='wheel'?['compressorCase','compressor']:['nacelle','fan','stator','motor','adapter','inlet','compressorCase','compressor'])}</Block>}
+   {front&&<Block title="部件显隐">{list(lens==='drive'?['coils','caps','skin']:lens==='join'?['fan','motor','coils','caps','adapter','inlet','compressorCase','compressor','pipes','lines','casing']:lens==='buffer'?['inlet','compressorCase','compressor','pipes','lines','casing']:lens==='wheel'?['compressorCase','compressor']:['nacelle','fan','stator','motor','adapter','inlet','compressorCase','compressor'])}</Block>}
    {pair&&<section className="block pack-controls"><div className="service-title"><h3>部件显隐</h3><button onClick={()=>patch({packs:[visiblePack,visiblePack],services:lineNames.map(()=>true),layers:defaults})}>全部显示</button></div>
     <div className="pack-table"><div className="pack-columns"><span/><b>一级</b><b>二级</b></div>
     {(Object.keys(packLayers) as (keyof PackLayers)[]).map(k=><div key={k}><span>{packLayers[k]}</span>{s.packs.map((p,j)=><label key={j}><input type="checkbox" aria-label={labels[j]+packLayers[k]} checked={p[k]} onChange={()=>packToggle(k,j)}/></label>)}</div>)}</div>

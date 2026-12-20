@@ -16,6 +16,7 @@ const preset=(s:State)=>{
  switch(s.mode){
   case 'front':
    if(s.lens==='join')return fit([stages[0].x/2,0,0],stages[0].x+66,466,[-.12,.095,1])
+   if(s.lens==='drive')return fit([323,0,0],394,380,[-.62,.28,1])
    if(s.lens==='buffer')return fit([(base+stages[0].x)/2,0,0],254,237,[-.29,.15,1])
    if(s.lens==='wheel')return fit([compressor.eye+(s.layers.compressorCase?49:28),0,0],266,s.layers.compressorCase?240:177,[-1.24,.31,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
@@ -95,13 +96,14 @@ export default function Viewer({s}:{s:State}){
    front.group.visible=full||showBoost
    if(!front.group.visible)return
    const isolated=v.lens==='wheel'||v.lens==='buffer'
-   const focus=v.lens==='join'||isolated
+   const detail=v.lens==='drive'
+   const focus=v.lens==='join'||isolated||detail
    front.setSection(v.half)
    const l=v.layers
-   front.setLayers({...l,nacelle:full&&!focus&&l.nacelle,fan:full&&!isolated&&l.fan,
-      stator:full&&!focus&&l.stator,motor:full&&!isolated&&l.motor,adapter:full&&!isolated&&l.adapter,
-      inlet:full&&v.lens!=='wheel'&&l.inlet,compressor:l.compressor&&(full||v.mode!=='pair'||v.services[0]),
-      compressorCase:l.compressorCase&&(full||v.mode!=='pair'||v.services[0])})
+   front.setLayers({...l,detail,nacelle:full&&!focus&&l.nacelle,fan:full&&!isolated&&!detail&&l.fan,
+      stator:full&&!focus&&l.stator,motor:full&&!isolated&&l.motor,adapter:full&&!isolated&&!detail&&l.adapter,
+      inlet:full&&!detail&&v.lens!=='wheel'&&l.inlet,compressor:!detail&&l.compressor&&(full||v.mode!=='pair'||v.services[0]),
+      compressorCase:!detail&&l.compressorCase&&(full||v.mode!=='pair'||v.services[0])})
   }
   function resize(){
     if(!el.clientWidth || !el.clientHeight)return
@@ -114,7 +116,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'){
       const {mode,lens}=active.current
-      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?240:450:mode==='gas'&&lens==='separator'?280:620
+      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer','drive'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?240:lens==='drive'?380:450:mode==='gas'&&lens==='separator'?280:620
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)

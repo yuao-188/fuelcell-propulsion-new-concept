@@ -1,5 +1,5 @@
 import {useId} from 'react'
-import {fanD, compressor, splitD, envelopeD, stages, openArea} from './design'
+import {fanD, splitD, envelopeD, stages, openArea} from './design'
 import './projection.css'
 
 export default function Projection(){
@@ -41,9 +41,7 @@ export default function Projection(){
    <circle r={(stack+bore)/2} fill="none" stroke="#344654" strokeDasharray={`0.67 ${Math.PI*(stack+bore)/204-.67}`} strokeWidth={stack-bore-5}/>
    <circle r={bore} fill="#273d49" stroke="#cddce0" strokeWidth="2.5"/>
    <circle r={outer*2*last.ri/fanD} fill={paint('hub')} stroke="#9bb7c2" strokeWidth="1.2"/>
-   <circle r={outer*compressor.mouthD/fanD} fill="#577d92" stroke="#dfedf1" strokeWidth="1.1"/>
-   <circle r={outer*compressor.passageD/fanD} fill="#103444" stroke="#324c60" strokeWidth=".9"/>
-   <circle r="3.9" fill={paint('hub')}/>
+   <circle r={outer*242/fanD} fill={paint('hub')} stroke="#95aebd" strokeWidth=".9"/>
    <g className="bp-dim">
     <path d={`M${inner} 0H${outer}`} stroke="#f2ffff" strokeWidth="5"/>
     <path d={`M${inner} 0H${outer}`} stroke="#124a51" strokeWidth="1.8"/>

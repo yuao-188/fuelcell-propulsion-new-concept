@@ -3,13 +3,6 @@ import * as T from 'three'
 type Section=[number,number]
 type Turned=(path:Section[],half:boolean)=>T.BufferGeometry
 const TAU=Math.PI*2
-const shaftID=32, shaftOD=36, seat=45
-const rimSteps=192
-const contour=(r:number)=>Array.from({length:rimSteps},(_,i)=>{
-  const a=i*TAU/rimSteps
-  return new T.Vector2(r*Math.cos(a),r*Math.sin(a))
-})
-
 function surface(p:number[],n:number[],index:number[]){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -18,81 +11,11 @@ function surface(p:number[],n:number[],index:number[]){
   return g
 }
 
-// The asset contains a closed fan hub, solid shaft ends and two small journals.
-// Keep the original blades, ventilation slots, bolt recesses and outer shells.
-// Re-cut the planar end faces from their boundary loops. Scaling the original
-// bore vertices would invert triangles around the vents.
-function machine(g:T.BufferGeometry,x0:number,x1:number,r:number){
-  const p=g.getAttribute('position'),n=g.getAttribute('normal'),ix=g.getIndex()!
-  const positions:number[]=[],normals:number[]=[],indices:number[]=[]
-  const ends=[new Map<number,number>(),new Map<number,number>()]
-  const remap=new Map<number,number>()
-  const radius=(i:number)=>Math.hypot(p.getY(i),p.getZ(i))
-  function preserve(i:number){
-    let k=remap.get(i)
-    if(k===undefined){
-      k=positions.length/3
-      remap.set(i,k)
-      positions.push(p.getX(i),p.getY(i),p.getZ(i))
-      normals.push(n.getX(i),n.getY(i),n.getZ(i))
-    }
-    indices.push(k)
-  }
-  for(let j=0;j<ix.count;j+=3){
-    const a=ix.getX(j),b=ix.getX(j+1),c=ix.getX(j+2)
-    const x=p.getX(a)
-    const end=Math.abs(x-x0)<.0001?0:Math.abs(x-x1)<.0001?1:-1
-    if(end!==-1&&x===p.getX(b)&&x===p.getX(c)){
-      const edges=ends[end],base=p.count
-      for(const [u,v] of [[a,b],[b,c],[c,a]]){
-        if(!edges.delete(v*base+u))edges.set(u*base+v,v)
-      }
-    }else if(radius(a)>r&&radius(b)>r&&radius(c)>r){
-      preserve(a);preserve(b);preserve(c)
-    }
-  }
-  const circle=contour(r)
-  for(const [side,x] of [x0,x1].entries()){
-    const links=new Map<number,number>()
-    for(const [key,v] of ends[side])links.set((key-v)/p.count,v)
-    const loops:T.Vector2[][]=[]
-    while(links.size){
-      const start=links.keys().next().value!
-      const ring:T.Vector2[]=[]
-      let k=start
-      do{
-        ring.push(new T.Vector2(p.getY(k),p.getZ(k)))
-        const next=links.get(k)
-        if(next===undefined)throw Error('主轴端面边界未闭合')
-        links.delete(k);k=next
-      }while(k!==start)
-      if(ring[0].length()>r)loops.push(ring)
-    }
-    const area=(a:T.Vector2[])=>Math.abs(T.ShapeUtils.area(a))
-    loops.sort((a,b)=>area(b)-area(a))
-    loops.push(circle)
-    const faces=T.ShapeUtils.triangulateShape(loops[0],loops.slice(1)),base=positions.length/3
-    for(const loop of loops)for(const point of loop){
-      positions.push(x,point.x,point.y);normals.push(side?1:-1,0,0)
-    }
-    for(const [a,b,c] of faces)indices.push(base+a,base+(side?b:c),base+(side?c:b))
-  }
-  // The inside wall shares its polygon with both of the new bores.
-  const base=positions.length/3
-  for(const [j,q] of circle.entries()){
-    for(const x of [x0,x1]){
-      positions.push(x,q.x,q.y);normals.push(0,-q.x/r,-q.y/r)
-    }
-    const a=base+j*2,b=base+(j+1)%circle.length*2
-    indices.push(a,a+1,b,b,a+1,b+1)
-  }
-  return surface(positions,normals,indices)
-}
-
 // Clip the actual blade and motor solids, keeping the far half. Match seam
 // vertices between faces with split normals and cap every closed section.
-function axialCut(g:T.BufferGeometry){
-  const p=g.getAttribute('position'),n=g.getAttribute('normal'),ix=g.getIndex()!
+export function axialCut(g:T.BufferGeometry){
+  const p=g.getAttribute('position'),n=g.getAttribute('normal'),ix=g.getIndex()
+  const idx=(i:number)=>ix?ix.getX(i):i
   const positions:number[]=[],normals:number[]=[],indices:number[]=[]
   const remap=new Map<number,number>(),border=new Map<string,string>()
   const onPlane=new Map<string,T.Vector2>()
@@ -115,8 +38,8 @@ function axialCut(g:T.BufferGeometry){
     onPlane.set(k,new T.Vector2(x,y))
     return k
   }
-  for(let j=0;j<ix.count;j+=3){
-    const a=ix.getX(j),b=ix.getX(j+1),c=ix.getX(j+2)
+  for(let j=0;j<(ix?.count??p.count);j+=3){
+    const a=idx(j),b=idx(j+1),c=idx(j+2)
     if(Math.min(z(a),z(b),z(c))>=0)continue
     if(Math.max(z(a),z(b),z(c))<0){indices.push(vertex(a),vertex(b),vertex(c));continue}
     const clip:number[]=[]
@@ -151,72 +74,113 @@ function axialCut(g:T.BufferGeometry){
   return surface(positions,normals,indices)
 }
 
-/** A continuous Ø64 shaft passage emerges at x=438, outside diameter 72. */
-export function hollowHub(fan:T.Group,motor:T.Group,turned:Turned):(half:boolean)=>void{
-  const cuts:{node:T.Mesh,whole:T.BufferGeometry,section:T.BufferGeometry}[]=[]
-  const cut=(node:T.Mesh,section:T.BufferGeometry)=>cuts.push({node,whole:node.geometry,section})
-  const rework=(group:T.Group,id:string,x0:number,x1:number,r:number)=>{
-    const node=group.children.find(node=>(node.userData.id||node.name)===id) as T.Mesh
-    const source=node.geometry
-    node.geometry=machine(source,x0,x1,r)
-    source.dispose()
-    cut(node,axialCut(node.geometry))
+// A single axial pole closes the nose. The last ring shares the diameter
+// and angular pitch of the original, unbored fan hub at x=110.
+function spinner(){
+  const count=96, rows=52, radius=120.975057
+  const p=[0,0,0],n=[-1,0,0],ix:number[]=[]
+  for(let k=1;k<=rows;k++){
+    const t=k/rows,u=1-t
+    const x=t*t*(3*u*64+110*t)
+    const r=3*t*u*u*28+radius*t*t*(3*u+t)
+    const dx=2*u*t*64+t*t*46,dr=u*u*28+2*u*t*(radius-28)
+    const length=Math.hypot(dx,dr)
+    for(let i=0;i<count;i++){
+      const a=i*TAU/count,c=Math.cos(a),s=Math.sin(a)
+      p.push(x,r*c,r*s)
+      n.push(-dr/length,dx*c/length,dx*s/length)
+      const b=1+(k-1)*count,j=b+i,l=b+(i+1)%count
+      if(k===1)ix.push(0,l,j)
+      else ix.push(j-count,l-count,j,j,l-count,l)
+    }
   }
-  rework(fan,'fan',110,210,shaftOD)
-  rework(motor,'main-motor',266.23,416.77,seat)
-  rework(motor,'motor-front-cap',248.2,266.23,seat)
-  rework(motor,'motor-rear-cap',416.77,434.8,seat)
+  const center=p.length/3
+  p.push(110,0,0);n.push(1,0,0)
+  for(let i=0;i<count;i++){
+    const j=3*(center-count+i)
+    p.push(110,p[j+1],p[j+2]);n.push(1,0,0)
+    ix.push(center,center+1+i,center+1+(i+1)%count)
+  }
+  return surface(p,n,ix)
+}
 
-  const metal=(color:string,finish:string)=>{
-    const m=new T.MeshStandardMaterial({color,metalness:.76,roughness:.29,side:T.DoubleSide})
-    m.userData.finish=finish
-    return m
+// Two separate skins with real through-windows. Each opening occupies
+// 22.5 degrees of a 30 degree sector. The cut plane crosses opposite
+// window centres, leaving an unobstructed view into the front plenum.
+function intakeShoulder(){
+  const rows=36, sectors=12, pitch=16, steps=sectors*pitch
+  const i0=2,i1=pitch-2,k0=7,k1=rows-7
+  const p:number[]=[],ix:number[]=[]
+  const vertex=(wall:number,k:number,i:number)=>(wall*(rows+1)+k)*steps+i%steps
+  for(let wall=0;wall<2;wall++){
+    for(let k=0;k<=rows;k++)for(let i=0;i<steps;i++){
+      const j=i%pitch
+      const corner=(j===i0||j===i1)&&(k===k0||k===k1)
+      // Ease the four corners of each port, retaining a regular seam
+      // at both axial ends and a continuous rib between adjacent ports.
+      const u=(k+(corner?(k===k0?.88:-.88):0))/rows,v=1-u
+      const a=(i-pitch/2+(corner?(j===i0?.32:-.32):0))*TAU/steps
+      const x=211*v**3+3*v*v*u*(218+wall*5)+3*v*u*u*(220+wall*3)+232*u**3
+      const r=120.8+35.2*u*u*(3-2*u)-5*wall
+      p.push(x,r*Math.cos(a),r*Math.sin(a))
+    }
+    for(let k=0;k<rows;k++)for(let i=0;i<steps;i++){
+      const j=i%pitch
+      if(k>=k0&&k<k1&&j>=i0&&j<i1)continue
+      const a=vertex(wall,k,i),b=vertex(wall,k,i+1)
+      const c=vertex(wall,k+1,i),d=vertex(wall,k+1,i+1)
+      if(wall===0)ix.push(a,b,c,c,b,d)
+      else ix.push(a,c,b,c,d,b)
+    }
   }
-  const silver=metal('#c5d4df','machined-aluminium')
-  const alloy=metal('#8fa2b2','motor-rotor-steel')
-  const blue=metal('#385670','casing-satin')
-  const dark=metal('#253848','motor-laminated-steel')
-  const copper=metal('#cf9e55','motor-copper-windings')
-  const lathe=(g:T.Group,name:string,poly:Section[],m:T.MeshStandardMaterial)=>{
-    const node=new T.Mesh(turned(poly,false),m)
-    node.name=name;node.userData={id:name,finish:m.userData.finish}
-    g.add(node);cut(node,turned(poly,true))
+  // Duplicate vertices around machined edges for a clean specular break.
+  const bridge=(path:number[])=>{
+    const base=p.length/3
+    for(const i of path)for(const j of [i,i+(rows+1)*steps]){
+      p.push(p[j*3],p[j*3+1],p[j*3+2])
+    }
+    for(let j=0;j<path.length;j++){
+      const a=base+2*j,b=base+2*((j+1)%path.length)
+      ix.push(a,a+1,b,b,a+1,b+1)
+    }
   }
-  const ring=(name:string,x:number,y:number,inlet:number,outlet:number,material:T.MeshStandardMaterial)=>{
-    lathe(motor,name,[[x,inlet],[x,outlet],[y,outlet],[y,inlet]],material)
+  const edge=(k:number)=>Array.from({length:steps},(_,i)=>vertex(0,k,i))
+  bridge(edge(0));bridge(edge(rows).reverse())
+  for(let s=0;s<sectors;s++){
+    const path:number[]=[]
+    const at=(k:number,i:number)=>path.push(vertex(0,k,s*pitch+i))
+    for(let i=i1;i>i0;i--)at(k0,i)
+    for(let k=k0;k<k1;k++)at(k,i0)
+    for(let i=i0;i<i1;i++)at(k1,i)
+    for(let k=k1;k>k0;k--)at(k,i1)
+    bridge(path)
   }
-  // Rolled inlet nose and hollow spinner. Both flow surfaces are tangent
-  // at the leading edge, and the inner profile leaves the lip axially.
-  function arc(a:Section,b:Section,c:Section,d:Section){
-    return Array.from({length:29},(_,i):Section=>{
-      const t=i/28,u=1-t
-      const f=(k:number)=>u*u*u*a[k]+3*t*u*u*b[k]+3*t*t*u*c[k]+t*t*t*d[k]
-      return [f(0),f(1)]
-    })
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix)
+  g.computeVertexNormals()
+  return g
+}
+
+/** The fan is the original closed GLB. The motor layer receives only the
+ * fixed, vented shoulder. Its aft register is x=232, R151..156. */
+export function solidHub(fan:T.Group,motor:T.Group,turned:Turned):(half:boolean)=>void{
+  const cuts:{node:T.Mesh,whole:T.BufferGeometry,section:T.BufferGeometry}[]=[]
+  const cut=(node:T.Mesh,section=axialCut(node.geometry))=>cuts.push({node,whole:node.geometry,section})
+  const original=fan.children.find(node=>(node.userData.id||node.name)==='fan') as T.Mesh
+  cut(original)
+  const part=(g:T.Group,name:string,shape:T.BufferGeometry,color:string,finish:string,section?:T.BufferGeometry)=>{
+    const mat=new T.MeshStandardMaterial({color,metalness:.76,roughness:.29,side:T.DoubleSide})
+    mat.userData.finish=finish
+    const node=new T.Mesh(shape,mat)
+    node.name=name;node.userData={id:name,finish}
+    g.add(node);cut(node,section)
   }
-  lathe(fan,'风扇中心进气整流锥',[
-    ...arc([0,44],[0,64],[65,120.975],[110,120.975]),
-    [110,113.5],...arc([103,113.5],[65,111],[9,59],[8,45]),
-    ...arc([8,45],[8,39],[23,36],[36,36]).slice(1),
-    ...arc([36,32],[18,32],[0,34],[0,44]).slice(0,-1)
-  ],silver)
-  lathe(fan,'风扇轮毂内衬',[[36,32],[36,36],[110,36],[110,32]],blue)
-  lathe(fan,'风扇轮毂空心轴',[[110,32],[110,36],[210,36],[210,32]],alloy)
-  ring('主电机空心轴',210,438,shaftID,shaftOD,blue)
-  lathe(motor,'前联轴器',[[210,36],[210,55.5],[216,55.5],[218,54],[222,45],
-    [228,42],[238,42],[239,41],[239,36]],alloy)
-  ring('联轴器箍圈',230,235,42,43.4,silver)
-  ring('前止动套',239,248.2,36,39.5,dark)
-  ring('主电机转子',266.23,416.77,36,42.4,dark)
-  ring('转子叠片',270,413,42.4,44.45,alloy)
-  for(const [x,y] of [[248.2,266.23],[416.77,434.8]]){
-    ring('空心轴承座',x,y,42.8,seat,alloy)
-    ring('轴承内圈',x,y,36,39.25,silver)
-    ring('轴承保持架',x+1,y-1,40.2,42.8,dark)
-    ring('轴承滚道',x+2.8,y-2.8,39.25,40.2,dark)
-    ring('轴承前肩',x+.6,x+2.8,39.25,40.2,copper)
-    ring('轴承后肩',y-2.8,y-.6,39.25,40.2,copper)
-  }
+  part(fan,'风扇实心整流锥',spinner(),'#c5d4df','machined-aluminium')
+  // The GLB hub bevel starts at x=198. Extend its rim, leaving 1 mm
+  // running clearance ahead of the stationary shoulder.
+  const rim:Section[]=[[198,120.975057],[209.5,120.975057],[210,120.8],[210,117],[198.731,117]]
+  part(fan,'风扇后缘收口环',turned(rim,false),'#8fa2b2','machined-aluminium',turned(rim,true))
+  part(motor,'固定机匣前整流肩 · 12 个进气窗',intakeShoulder(),'#385670','casing-satin')
   return half=>{
     for(const {node,whole,section} of cuts)node.geometry=half?section:whole
   }

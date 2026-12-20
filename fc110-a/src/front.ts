@@ -1,10 +1,12 @@
 import * as T from 'three'
-import {base,compressor as dims} from './design'
-import {hollowHub} from './hollowHub'
+import {base,drive,compressor as dims} from './design'
+import {solidHub} from './hollowHub'
+import {createDrive} from './motor'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type FrontLayers={
   nacelle:boolean, compressorCase:boolean,
+  caps?:boolean, coils?:boolean, skin?:boolean, detail?:boolean,
   inlet?:boolean, adapter?:boolean, fan?:boolean, stator?:boolean, motor?:boolean, compressor?:boolean
 }
 type P=[number,number]
@@ -134,7 +136,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   const fan=layer('轴流推进风扇'),nacelle=layer('前端短涵道')
   const stator=layer('出口导向静叶与内外座环'),motor=layer('主电机及固定机匣')
   const compressor=layer('堆前离心压气机转子与驱动'),casing=layer('离心扩压器与集气壳')
-  const adapter=layer('电机后法兰'),inlet=layer('轴心进气道')
+  const adapter=layer('电机后法兰'),inlet=layer('电机后集气腔')
   const sectionPlane=new T.Plane(new T.Vector3(0,0,-1),0)
   const clipped=new Set<T.Material>()
   const sectional:{object:T.Mesh,full:T.BufferGeometry,half:T.BufferGeometry}[]=[]
@@ -145,12 +147,12 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     if(!(obj instanceof T.Mesh))return
     const id=obj.userData.id||obj.name
     original.add(obj.material)
-    if(id==='fan'||id==='motor-front-cap'||id==='motor-rear-cap'||id==='main-motor'||id.startsWith('outer-shell'))keep.push(obj)
+    if(id==='fan'||id.startsWith('outer-shell'))keep.push(obj)
     else obj.geometry.dispose()
   })
   for(const obj of keep){
     const id=obj.userData.id||obj.name
-    const target=id.startsWith('outer-shell')?nacelle:id.startsWith('fan')?fan:motor
+    const target=id.startsWith('outer-shell')?nacelle:fan
     const m=(obj.material as T.MeshStandardMaterial).clone()
     m.envMapIntensity=.85
     if(target===nacelle){
@@ -161,7 +163,11 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     target.add(obj)
   }
   original.forEach(m=>m.dispose())
-  const cutHub=hollowHub(fan,motor,turned)
+  const mount=new T.Group()
+  mount.name='主电机外部安装机匣'
+  motor.add(mount)
+  const cutHub=solidHub(fan,mount,turned)
+  const driveModel=createDrive(motor,turned)
 
   const metal=(color:string,finish='casing-satin')=>{
     const mat=new T.MeshStandardMaterial({color,metalness:.75,roughness:.32,side:T.DoubleSide})
@@ -211,27 +217,21 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     radial(parent,'径向六角紧固件',geom,silver,n,0)
   }
 
-  // The bearing fairing bridges the blade root to the stationary casing.
-  // A 1 mm running gap is left behind the rotating fan hub.
-  shell(motor,'固定机匣前整流肩',[
-    ...arc([199,120.8],[211,121],[216,156],[232,156]),
-    [264,156],[264,151],[232,151],...arc([231,151],[216,149],[214,116],[199,116])
-  ],navy)
-  shell(motor,'电机前盖座',[[251.8,150],[251.8,151],[262.6,151],[262.6,150]],silver)
-  shell(motor,'静叶根部固定机匣',[[264,151],[264,156],[287,156],
+  // Front ventilation windows immediately behind the fan feed the end bell.
+  sleeve(mount,'前机匣与静叶根座',232,264,151,156,navy)
+  shell(mount,'静叶根部固定机匣',[[264,151],[264,156],[287,156],
     ...arc([289,156],[298,156],[296,146],[305,146]),[305,144],[296,144],[287,151]],navy)
-  shell(motor,'电机后机匣',[[363,144], ...arc([363,146],[375,146],[373,156],[385,156]),
+  shell(mount,'电机后机匣',[[363,144], ...arc([363,146],[375,146],[373,156],[385,156]),
      [438,156],[438,151],[385,151],[374,144]],navy)
-  sleeve(motor,'电机后盖定位肩',421,430,150,151,silver)
   shell(stator,'静叶内座圈',[[231,156],[233,159],[287,159],[289,156]],steel)
   shell(stator,'静叶外座圈',[[230,604.875],[233,600.35],[287,600.35],[290,604.875]],steel)
   radial(stator,'出口整流静叶 · 30 片',exitGuideVane(),silver,30)
   bolts(stator,239,159,30,2,1.1)
   bolts(stator,281,159,30,2,1.1)
-  sleeve(motor,'后端定位环',427,430,156,157.2,steel)
+  sleeve(mount,'后端定位环',427,430,156,157.2,steel)
 
   // Common end flange. The forward face of the first return bend sits directly
-  // behind the motor cover. The hub feeds the wheel without a transfer barrel.
+  // behind the ventilated motor. The central flange locates the collector.
   const seat=base+40
   const skinR=(x:number)=>{
     const t=(x-438)/(seat-438)
@@ -243,7 +243,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   })
   const joint=sample(25,j=>[seat-40*Math.sin(j*Math.PI/2),127+33*Math.cos(j*Math.PI/2)] as P)
   shell(adapter,'电机后端与一级取气段共用法兰',[
-    [438,36],[438,113],[438.8,113],[438.8,127],[438,127],...band(438,seat),...joint.slice(1),[base,36]
+    [438,51],...band(438,seat),...joint.slice(1),[base,51]
   ],navy)
   const seam=base+3
   shell(adapter,'后法兰压紧环',[
@@ -251,12 +251,29 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     [seam-2.25,skinR(seam-2.25)+1.6]
   ],silver)
   bolts(adapter,seam,skinR(seam)+1.6,24,1.65,.9)
-  sleeve(inlet,'空心轴出口对接套',438,base+6,32,36,sky)
-  sleeve(inlet,'进口套定位肩',base,base+3,36,38.2,steel)
-  sleeve(inlet,'进口套密封环',base+3,base+6,36,37,seal)
+  // The cap slots discharge into one annular collector. Its two walls
+  // terminate on the annular shoulder and the compressor eye respectively.
+  const A=drive.rear,B=base+6
+  const outletWall=cubic([A,drive.slotHi],[A+17,drive.slotHi],[B-15,32],[B,32])
+  const backWall=cubic([A,drive.slotHi+4],[A+17,drive.slotHi+4],[B-15,36],[B,36])
+  const backProfile=sample(60,backWall)
+  const sector=(x:number):P=>{
+    const j=backProfile.findIndex(p=>p[0]>=x)
+    const [x0,r0]=backProfile[j-1],[x1,r1]=backProfile[j]
+    return [x,lerp(r0,r1,(x-x0)/(x1-x0))]
+  }
+  const rearSkin=[...backProfile.filter(p=>p[0]<438),sector(438),
+    ...backProfile.filter(p=>p[0]>438&&p[0]<base),sector(base),...backProfile.filter(p=>p[0]>base)]
+  shell(inlet,'端盖环形集气腔',[...sample(60,outletWall),...rearSkin.slice().reverse()],sky)
+  shell(inlet,'集气腔后固定座',[
+    ...rearSkin.filter(p=>p[0]>=438&&p[0]<=base),[base,51],[438,51]
+  ],steel)
+  sleeve(inlet,'集气腔定位缘',A,A+2,drive.slotHi+4,70,steel)
+  shell(inlet,'轴承座尾部整流锥',[
+    [A,0],[A,drive.slotLo],...arc([A,drive.slotLo],[A+11,drive.slotLo],[B-10,10],[B-10,0]).slice(1)
+  ],dark)
 
-  // Keep the intake entirely within the hub. The larger rotor is overhung
-  // from a separate drive inside the static rear cone of the diffuser.
+  // Overhung wheel driven from the stationary rear cone.
   const nose=E-30
   shell(compressor,'叶轮前整流锥',[
     ...arc([nose,.05],[nose,6.5],[E-15,15],[E,15]),[E,.05]
@@ -340,6 +357,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     if(halfView===half)return
     halfView=half
     cutHub(half)
+    driveModel.section(half)
     for(const s of sectional)s.object.geometry=half?s.half:s.full
     for(const mat of clipped){
       mat.clippingPlanes=half?[sectionPlane]:null
@@ -351,6 +369,10 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     fan.visible=v.fan??true
     stator.visible=v.stator??true
     motor.visible=v.motor??true
+    mount.visible=!v.detail
+    driveModel.shell.visible=v.skin??true
+    driveModel.caps.visible=v.caps??true
+    driveModel.coils.visible=v.coils??true
     compressor.visible=v.compressor??true
     casing.visible=v.compressorCase
     inlet.visible=v.inlet??true
