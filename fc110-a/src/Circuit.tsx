@@ -1,4 +1,4 @@
-import {labels} from './design'
+import {labels,coneAngle} from './design'
 import './circuit.css'
 
 const air='#127ac2', wet='#1c97a2', liquid='#7557bd', fuel='#16965a', spent='#c77a23', water='#4d789e', heat='#ca6048'
@@ -60,15 +60,18 @@ function Heater({x,y}:{x:number,y:number}){
 }
 // Upper half-stack, viewed from the side. The two paths lie on opposite
 // faces. A white bridge at their projected crossing indicates no junction.
+const setback=22*Math.tan(coneAngle*Math.PI/180)
 function Stack({i}:{i:number}){
   return <g>
-    <rect x="-41" y="0" width="82" height="120" rx="9" fill="white" stroke="#7c949f" strokeWidth="1.75"/>
-    <rect x="-37" y="26" width="74" height="68" rx="5" fill="#eaf1f3"/>
-    <Run d="M-22 0V8M-22 27V46L0 66.5" c={air} branch/>
-    <Run d="M0 66.5L22 87V93M22 112V120" c={wet} branch/>
-    <path d="M14 53L-14 80" stroke="white" strokeWidth="11" fill="none"/>
-    <Run d="M22 0V8M22 27V46L0 66.5" c={fuel} branch/>
-    <Run d="M0 66.5L-22 87V93M-22 112V120" c={spent} branch/>
+    <g transform={`skewY(${coneAngle})`}>
+      <rect x="-41" y="0" width="82" height="120" rx="9" fill="white" stroke="#7c949f" strokeWidth="1.75"/>
+      <rect x="-37" y="26" width="74" height="68" rx="5" fill="#eaf1f3"/>
+      <Run d="M-22 0V8M-22 27V46L0 66.5" c={air} branch/>
+      <Run d="M0 66.5L22 87V93M22 112V120" c={wet} branch/>
+      <path d="M14 53L-14 80" stroke="white" strokeWidth="11" fill="none"/>
+      <Run d="M22 0V8M22 27V46L0 66.5" c={fuel} branch/>
+      <Run d="M0 66.5L-22 87V93M-22 112V120" c={spent} branch/>
+    </g>
     <text y="44" fill="#254953" fontSize="17" fontWeight="700">{labels[i]}</text>
     <g fontSize="15" fontWeight="650">
       <text x="-22" y="23" fill="#075e9e">进气</text>
@@ -105,10 +108,10 @@ function Wide(){
       const x=315+135*i
       return <g key={label} transform={`translate(${x} 0)`}>
         <path d="M-22 119V145M-22 336V362" stroke="#eff5f6" strokeWidth="11"/>
-        <Run d="M-22 62V180" c={air} branch/>
-        <Run d="M22 132V180" c={fuel} branch/>
-        <Run d="M-22 300V414" c={spent} branch/>
-        <Run d="M22 300V349" c={wet} branch/>
+        <Run d={`M-22 62V${180-setback}`} c={air} branch/>
+        <Run d={`M22 132V${180+setback}`} c={fuel} branch/>
+        <Run d={`M-22 ${300-setback}V414`} c={spent} branch/>
+        <Run d={`M22 ${300+setback}V349`} c={wet} branch/>
         <Port x={-22} y={62} c={air}/><Port x={22} y={132} c={fuel}/>
         <Port x={-22} y={414} c={spent}/><Port x={22} y={349} c={wet}/>
         <g transform="translate(0 180)"><Stack i={i}/></g>
@@ -169,10 +172,10 @@ function Tall(){
     <text x="185" y="158" fill="#0b7846">供氢</text>
     {xs.map((x,i)=><g key={x} transform={`translate(${x} 0)`}>
       <path d="M-22 161V171M-22 324V334" stroke="#eff5f6" strokeWidth="10"/>
-      <Run d="M-22 138V185" c={air} branch/>
-      <Run d="M22 166V185" c={fuel} branch/>
-      <Run d="M-22 305V353" c={spent} branch/>
-      <Run d="M22 305V329" c={wet} branch/>
+      <Run d={`M-22 138V${185-setback}`} c={air} branch/>
+      <Run d={`M22 166V${185+setback}`} c={fuel} branch/>
+      <Run d={`M-22 ${305-setback}V353`} c={spent} branch/>
+      <Run d={`M22 ${305+setback}V329`} c={wet} branch/>
       <Port x={-22} y={138} c={air}/><Port x={22} y={166} c={fuel}/>
       <Port x={-22} y={353} c={spent}/><Port x={22} y={329} c={wet}/>
       <g transform="translate(0 185)"><Stack i={i}/></g>

@@ -2,6 +2,7 @@ import {stages} from './design'
 import {railsFor,rad} from './penetrations'
 
 export const nozzleR=2.12
+export const keyDepth=.36, socketR=nozzleR+.33, socketLipR=socketR+.32
 export function headersFor(i:number) {
  const {ri,ro,span}=stages[i], low=i===0?3.4:4.2, high=ro-ri-low
  return [
@@ -18,10 +19,17 @@ export const headers=headersFor(0)
 // The cut passes through the centre of a channel at both meridians. Fractional
 // end cells on opposite halves recombine into exactly two complete cells.
 export function sectors(i:number) {
- const {ri,n}=stages[i]
- const halfWidth=Math.PI*.05/4
- if(ri*Math.sin(halfWidth)<nozzleR+.32)throw Error('FC110 backing insert too narrow')
- const lands=railsFor(i).map(({theta,dx})=>({a:theta*rad-halfWidth,b:theta*rad+halfWidth,tap:dx})).sort((a,b)=>a.a-b.a)
+ const {innerAt,n}=stages[i]
+ // Distribute the same 5% of the circumference between four keys. The
+ // smaller bore at each aft tap needs a wider angle for its round socket.
+ const taps=railsFor(i)
+ const widths=taps.map(({dx})=>Math.asin((socketLipR+.05)/(innerAt(dx+socketLipR)+keyDepth)))
+ const spare=(Math.PI*.05-widths.reduce((sum,w)=>sum+w,0))/taps.length
+ if(spare<0)throw Error('FC110 backing insert too narrow')
+ const lands=taps.map(({theta,dx},j)=>{
+   const half=widths[j]+spare
+   return {a:theta*rad-half,b:theta*rad+half,tap:dx}
+ }).sort((a,b)=>a.a-b.a)
  const runs=[...lands.map(({a},k)=>[k?lands[k-1].b:0,a]),[lands[3].b,Math.PI],[Math.PI,2*Math.PI]]
  const nominal=2*Math.PI*.95/n
  let sum=0,allocated=0

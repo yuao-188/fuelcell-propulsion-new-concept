@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor} from './design'
-import {createMixer} from './mixer'
+import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor,serviceR,serviceWall} from './design'
+import {createMixer,landLift} from './mixer'
 import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts} from './circuit3d'
 import {createStack} from './stacks'
@@ -70,7 +70,7 @@ export function buildModule(i:number,half:boolean){
  const stack=createStack(i,half)
  stack.position.x=st.pack
  g.add(stack);g.position.x=st.start
- g.name=st.name+'环形电堆及前置混合器'
+ g.name=st.name+'圆台电堆及前置混合器'
  return {g,stack,duct,hood,foil}
 }
 // Only the flow from the last stack enters this exhaust duct.
@@ -98,7 +98,11 @@ const taper=(u:number,a:number,b:number)=>{
 const shoulder=90, junction=154, bendEnd=40
 const dividerEnd=102, bendRadius=112, lipLength=7, lipThickness=2.5
 const coreOuter=(u:number)=>compressor.sleeveRo+(70-compressor.sleeveRo)*taper(u,shoulder,junction)
-const returnLiner=(u:number)=>bendRadius+(stages[0].ri-2-bendRadius)*taper(u,dividerEnd,junction)
+function returnLiner(u:number){
+ const first=stages[0]
+ if(u>=first.pack)return first.innerAt(u-first.pack)-2
+ return bendRadius+(first.frontRi-2-bendRadius)*taper(u,dividerEnd,junction)+landLift(first,u)
+}
 const bendLip=(u:number)=>compressor.sleeveRo+lipThickness*(1-taper(u,bendEnd,bendEnd+lipLength))
 export const returnMid=(u:number)=>(coreOuter(u)+(bendLip(u)-compressor.sleeveRo)+returnLiner(u))*.5
 
@@ -108,7 +112,28 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
  const start=withFront?base+junction:extent==='heat'?stages[3].x:heatEnd
  const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[1].x:fairingX
  const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
- g.add(sleeve(start,stop,67.6,70,cuts,half,core,'反应气管系中心体'))
+ // The four-stage bore narrows behind the first return bend. Transition
+ // between bulkheads, clear of the branch penetrations and the saddle feet.
+ const thin=stages[0].end+25, reduced=thin+47, wide=tail+18
+ function barrel(a:number,b:number,r:number){
+   const x=Math.max(start,a),y=Math.min(stop,b)
+   if(x>=y)return
+   const holes=cuts.filter(p=>p.x>x&&p.x<y)
+   g.add(sleeve(x,y,r-serviceWall,r,holes,half,core,'反应气管系中心体'))
+ }
+ function blend(a:number,b:number,u:number,v:number){
+   if(b<=start||a>=stop)return
+   const path=Array.from({length:27},(_,j):Pt=>{
+     const t=j/26
+     return [a+(b-a)*t,u+(v-u)*t*t*(3-2*t)-serviceWall]
+   })
+   wall('中心体变径过渡',path,serviceWall,core)
+ }
+ barrel(start,thin,70)
+ blend(thin,reduced,70,serviceR)
+ barrel(reduced,tail,serviceR)
+ blend(tail,wide,serviceR,70)
+ barrel(wide,stop,70)
  if(!withFront)return g
  const st=stages[0],front=base+bendEnd
  const trace=(a:number,b:number,count:number,fn:(u:number)=>number)=>Array.from({length:count+1},(_,i):Pt=>{
@@ -126,12 +151,12 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
  add('一级自回流前弯外壁',[...arc(rc,40-lipThickness,rb-lipThickness),
    ...trace(bendEnd,bendEnd+lipLength,10,bendLip).slice(1),...arc(rc,40,rb).reverse()],bronze)
  add('一级自回流前弯内壁',[...arc(122,17,10),...arc(122,15,8).reverse()],deep)
- wall('一级回流隔壁',[[front,bendRadius],...trace(dividerEnd,junction,52,returnLiner),[st.x,st.ri-2]],2,deep)
+ wall('一级回流隔壁',[[front,bendRadius],...trace(dividerEnd,junction,52,returnLiner),...trace(st.pack-4,st.pack,12,returnLiner)],2,deep)
  if(extent==='join')return g
  const feed=ports.filter(p=>p.x>st.x&&p.x<st.end)
  g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级短回流壁',st.slope))
  // Machine the two valve seats only on the straight section after the taper.
- const hinge=st.x-8, roof=st.ri-2
+ const hinge=st.x-8, roof=st.frontRi-2
  for(const x of [base+junction+2,hinge]){
    box('短回流密封环',x,x+4,70,72,trim)
    box('回流外阀座',x,x+4,roof-2.24,roof,trim)
@@ -145,7 +170,7 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
  })
  const aft=turn(2)
  add('一级尾端分流弧面',[...turn(0),...aft.slice().reverse()],deep)
- // Bridge from the back of the return elbow to the common Ø148 inner wall.
+ // Bridge from the back of the return elbow to the large end of the second bore.
  // Use the actual sampled elbow edge for both sides of this transition.
  const stage2=stages[1], land=a+stage2.mixed+stage2.diffuser
  const fairing=(depth:number)=> {
@@ -155,7 +180,7 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
    const x=p[0]+(q[0]-p[0])*(p[1]-r)/(p[1]-q[1])
    return Array.from({length:61},(_,j):Pt=>{
      const t=j/60,u=Math.min(1,t/.86)
-     return [x+(land-x)*t,r+(stage2.ri-st.ri)*u*u*(3-2*u)]
+     return [x+(land-x)*t,r+(stage2.frontRi-st.ri)*u*u*(3-2*u)]
    })
  }
  const edge=aft.filter(p=>p[1]>st.ri-1.6&&p[1]<st.ri).reverse()

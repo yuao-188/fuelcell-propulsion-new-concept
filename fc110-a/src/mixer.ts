@@ -12,8 +12,9 @@ const lobe=(theta:number)=>Math.sin(COUNT*theta)
 // A 4 mm edge band shields each intake. Its outer face sets the net step.
 export function mixerDims(i:number){
  const d=stages[i], {r,slot}=d
- const inLow=[132,149,74,74][i],inMid=i?stages[i-1].ro+wrap/2:compressor.seatR-1.25
- const inHigh=d.ro
+ const prev=stages[i-1]
+ const inLow=i<2?(i?149:132):prev.ri,inMid=i?prev.ro+wrap/2:compressor.seatR-1.25
+ const inHigh=d.frontRo
  // Preserve the two throat boundaries. Only the separator turns farther
  // inward on the interstage mixers, with zero displacement at its root.
  const hotGap=[21,26,60,78][i]
@@ -21,6 +22,10 @@ export function mixerDims(i:number){
  return {...d,lo,hi,inLow,inMid,inHigh,hoodStart:d.lead-d.hoodLead,split:hi-slot-d.dividerDrop,splitterHalf:i?wrap/2:1.25}
 }
 type Dimensions=ReturnType<typeof mixerDims>
+export function landLift(d:typeof stages[number],x:number){
+ const gap=d.pack-x,blend=d.hoodLead?14:4
+ return d.slope*gap*(1-ease(gap/blend))
+}
 export function profile(d:Dimensions,x:number,w=0){
  const {lo,hi,split,throat,mixed,lead}=d
  if(x<throat){
@@ -33,8 +38,11 @@ export function profile(d:Dimensions,x:number,w=0){
  }
  // Round the inlet and outlet of each diffuser whilst preserving its length.
  const u=ease((x-mixed)/d.diffuser)
- const inner=lerp(lo,d.ri+1.2,u)
- const outer=lerp(hi,d.ro-1.2,u)
+ // The last part of the distribution land turns onto the conical face.
+ // Match the negative generator slope without lifting the entire diffuser.
+ const runout=landLift(d,x)
+ const inner=lerp(lo,d.frontRi+1.2,u)+runout
+ const outer=lerp(hi,d.frontRo-1.2,u)+runout
  return {inner,outer,divider:(inner+outer)/2}
 }
 type Part='whole'|'sector'|'lobes'
@@ -141,7 +149,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const inlet=fuse(steps(lead,throat,24),[lead+7,throat-3,throat-1,throat-.35])
   const endBand=steps(L-7,L-.25,16)
   const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,32),
-                steps(mixed+diffuser,L,14),endBand,[L-.12,L])
+                steps(mixed+diffuser,L,14),steps(L-14,L,18),steps(L-4,L,12),endBand,[L-.12,L])
   const foil=new THREE.Group(),duct=new THREE.Group(),hood=new THREE.Group()
   foil.name='波瓣隔板';duct.name='热侧内壁与连续扩压段';hood.name='冷侧收敛壁与唇口';group.add(foil,duct,hood)
   const inner:Rim=(x,w)=>profile(d,x,w).inner

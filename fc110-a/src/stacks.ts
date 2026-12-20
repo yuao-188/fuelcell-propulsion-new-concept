@@ -1,17 +1,18 @@
 import * as T from 'three'
-import {stages,clampRise,wrap} from './design'
-import {headersFor,sectors,nozzleR} from './headers'
+import {stages,clampRise,wrap,retainer,screwTilt} from './design'
+import {headersFor,sectors,keyDepth,socketR,socketLipR} from './headers'
 import {Surface,slotField,apertureMap,sectionMap,textureSpan,type V} from './plateFields'
 
 const silver='#b7c9d2', highlights='#deeaee', graphite='#35454f', dark='#172731', steel='#748c98'
 const tau=Math.PI*2
 const neck=9.5
-const screwCount=36, divisions=5*screwCount, seatX=4.25
-const landHeight=(rear:boolean)=>rear?wrap-1.5:clampRise-.35
+const screwCount=retainer.count, divisions=5*screwCount, seatX=retainer.offset
+const landHeight=(rear:boolean,slope:number)=>rear?wrap-1.5-slope*seatX:clampRise-.35
 
 // Each screw bears on the middle of a single, flat facet. Both end rows
 // share the same head, washer and blind hex socket in one draw call.
-function retainers(parent:T.Group,ro:number,span:number,half:boolean){
+function retainers(parent:T.Group,stage:typeof stages[number],half:boolean){
+ const {outerAt,slope,span}=stage
  const detail=new Surface(), sides=18
  const point=(j:number,r:number,y:number,hex=false):V=>{
    const a=tau*j/sides
@@ -20,7 +21,7 @@ function retainers(parent:T.Group,ro:number,span:number,half:boolean){
  }
  const section:[number,number,string,boolean?][]=[
    [2.58,0,dark],[2.58,.14,steel],[2.43,.28,'#526471'],[2.03,.28,steel],
-   [2.03,1.05,highlights],[1.78,1.27,'#d9e4e9'],[1.12,1.27,steel,true],
+   [2.03,1.05,highlights],[retainer.capRadius,retainer.capHeight,'#d9e4e9'],[1.12,retainer.capHeight,steel,true],
    [.96,1.12,'#243745',true],[.96,.49,'#0b1821',true]
  ]
  for(let j=0;j<sides;j++){
@@ -38,11 +39,16 @@ function retainers(parent:T.Group,ro:number,span:number,half:boolean){
  const bolts=new T.InstancedMesh(source.geometry,source.material,2*n)
  bolts.name=source.name
  const mat=new T.Matrix4()
+ // Across one flat the slope is reduced by the apothem factor. Set the
+ // washer normal to this plane, not to a cylindrical approximation.
+ const apothem=Math.cos(Math.PI/divisions)
+ const tilt=new T.Matrix4().makeRotationZ(-screwTilt)
  for(const back of [false,true]){
-   const r=(ro+landHeight(back))*Math.cos(Math.PI/divisions)
+   const x=back?span-seatX:seatX
+   const r=(outerAt(x)+landHeight(back,slope))*apothem
    for(let k=0;k<n;k++){
      const a=-(k+.5)*tau/screwCount
-     mat.makeRotationX(a).setPosition(back?span-seatX:seatX,r*Math.cos(a),r*Math.sin(a))
+     mat.makeRotationX(a).multiply(tilt).setPosition(x,r*Math.cos(a),r*Math.sin(a))
      bolts.setMatrixAt((back?n:0)+k,mat)
    }
  }
@@ -50,7 +56,7 @@ function retainers(parent:T.Group,ro:number,span:number,half:boolean){
 }
 
 // Filter a single circumferential pitch when individual bevels project to
-// fractions of a pixel. The two cylindrical skins use the exact sector boundaries.
+// fractions of a pixel. The two conical skins use the exact sector boundaries.
 function relief(){
  const data=new Uint8Array(64*4)
  for(let j=0;j<64;j++){
@@ -67,11 +73,16 @@ function relief(){
 // All coordinates in the stack are local, x=0 at its front face. The axial
 // section cuts two actual cooling rows through the full active length.
 export function createStack(i:number,half:boolean) {
- const {ri,ro,n,name,holes,outletHoles,span,width,height,midR}=stages[i]
- const at=(x:number,r:number,t:number):V=>[x,r*Math.cos(t),-r*Math.sin(t)]
- const h=slotField(i),{breadth,halfAngle,edge,stations}=h
+ const {ri,ro,n,name,holes,outletHoles,span,width,height,slope,liftAt,innerAt,frontRo}=stages[i]
+ // Section profiles are dimensioned relative to the rear annulus. Translate
+ // every axial station radially, keeping the full radial plate width.
+ const at=(x:number,r:number,t:number):V=>{
+   const radius=r+liftAt(x)
+   return [x,radius*Math.cos(t),-radius*Math.sin(t)]
+ }
+ const h=slotField(i),{breadth,halfAngleAt,edge,stations}=h
  const root=new T.Group()
- root.name=name+' · 整体环形电堆'
+ root.name=name+' · 圆台环形电堆'
  root.userData={packCount:1,cellsPerPack:n,channelCountPerCell:holes,outletChannelsPerCell:outletHoles,
    splitAt:h.split,axialLength:span,nominalWidth:width,outletWidth:width/2,nominalHeight:height,
    clearAreaMm2:n*holes*width*height}
@@ -90,10 +101,11 @@ export function createStack(i:number,half:boolean) {
  for(const {a,b,u,v} of cells){
    if(half&&a>=Math.PI-1e-8)continue
    const da=(b-a)/(v-u)
-   if(da<2*halfAngle)throw Error(name+'周向排布过密')
+   if(da<2*halfAngleAt(span))throw Error(name+'周向排布过密')
    const theta=(f:number)=>a+(f-u)*da
-   const tex=(f:number)=>.5+(f-.5)*da*midR/textureSpan
    for(const x of [0,span]){
+     const halfAngle=halfAngleAt(x)
+     const tex=(f:number)=>.5+(f-.5)*da*(innerAt(x)+breadth/2)/textureSpan
      const end=ends[x?1:0],count=x?outletHoles:holes
      // The two half slots adjacent to the cut are modelled as open ends.
      const k=half&&u===.5?.5+halfAngle/da:u
@@ -143,23 +155,22 @@ export function createStack(i:number,half:boolean) {
      const l=a+j*(b-a)/8,u=a+(j+1)*(b-a)/8,y=ro-.36
      body.quad(at(neck,y,l),at(neck,y,u),at(span-neck,y,u),at(span-neck,y,l),j===0||j===7?dark:j===1||j===6?'#758791':'#526570')
    }
-   const y=ri+.36,mid=(a+b)/2,hw=(b-a)/2
+   const y=ri+keyDepth,mid=(a+b)/2,hw=(b-a)/2
    // Develop the key using the true transverse distance to the tap axis.
    // Each socket is circular in the transverse plane.
-   const rim=(x:number,z:number)=>at(x,y,mid+Math.asin(z/y))
+   const rim=(x:number,z:number)=>at(x,y,mid+Math.asin(z/(innerAt(x)+keyDepth)))
    const v=(x:number,z:number)=>new T.Vector2(x,z)
-   const top=y*Math.sin(hw)
+   const top=(x:number)=>(innerAt(x)+keyDepth)*Math.sin(hw)
    const last=span-neck
-   const site=[v(neck,-top),v(last,-top),v(last,top),v(neck,top)]
-   const socket=nozzleR+.33
+   const site=[v(neck,-top(neck)),v(last,-top(last)),v(last,top(last)),v(neck,top(neck))]
    const circle=(j:number,d:number)=>v(tap+d*Math.cos(j*tau/32),d*Math.sin(j*tau/32))
-   const bore=Array.from({length:32},(_,j)=>circle(j,socket+.32))
+   const bore=Array.from({length:32},(_,j)=>circle(j,socketLipR))
    const triangles=T.ShapeUtils.triangulateShape(site,[bore])
    const verts=[...site,...bore].map(p=>body.vertex(rim(p.x,p.y),'#556872'))
    for(const tri of triangles)body.indices.push(...tri.map(j=>verts[j]))
    for(let j=0;j<32;j++){
      const f=(k:number,d:number)=>{const p=circle(k,d);return rim(p.x,p.y)}
-     trim.quad(f(j,socket),f(j+1,socket),f(j+1,socket+.32),f(j,socket+.32),silver)
+     trim.quad(f(j,socketR),f(j+1,socketR),f(j+1,socketLipR),f(j,socketLipR),silver)
    }
  }
  // The inlet shoulder matches the diffuser lip. At the outlet the full
@@ -172,16 +183,16 @@ export function createStack(i:number,half:boolean) {
     [4.53,.18,'#1d333f'],[5,.36,graphite],[neck,.36,graphite]
  ]
  const outerProfile=(back:boolean):Profile=>{
-   const crown=back?wrap:clampRise,seat=landHeight(back)
+   const crown=back?wrap:clampRise,seat=landHeight(back,slope)
    return [
-     [0,edge,steel],[0,-crown,silver],[.74,-crown,highlights],
+     [0,edge,steel],[0,-crown,silver],[.74,-crown+(back?.74*slope:0),highlights],
      [1.13,-seat,'#4b5e67'],[1.23,.17,dark],[1.47,.17,steel],
      [1.57,-seat,'#95a9b4'],[6.93,-seat,highlights],
      [7.15,-seat+.2,steel],[8.5,0,'#4a5d6a'],[8.72,.2,dark],
      [9,.2,'#192b37'],[neck,.36,graphite]
    ]
  }
- retainers(root,ro,span,half)
+ retainers(root,stages[i],half)
  for(const [radius,dir] of [[ri,1],[ro,-1]])for(const back of [true,false]){
    const profile=dir===1?inner:outerProfile(back)
    const count=dir===1?240:divisions
@@ -198,8 +209,8 @@ export function createStack(i:number,half:boolean) {
    }
  }
  if(half) for(const sign of [-1,1]){
-   const p=(x:number,d:number,a=0):V=>{
-     const local=ri+d
+   const p=(x:number,d:number,recess=false):V=>{
+     const local=innerAt(x)+d,a=recess?halfAngleAt(x):0
      return [x,sign*local*Math.cos(a),-local*Math.sin(a)]
    }
    // The section remains open at both ends. Two halves of the inlet
@@ -207,11 +218,11 @@ export function createStack(i:number,half:boolean) {
    const section=stations.map(h.section)
    for(let k=0;k<section.length-1;k++){
      const {x,rows,margin}=section[k], {x:xx,rows:next,margin:mm}=section[k+1]
-     const sheet=(low:number,high:number,L:number,H:number,col:string,end=col,angle=0)=>{
-       grooves.quad(p(x,low,angle),p(xx,L,angle),p(xx,H,angle),p(x,high,angle),col,end)
+     const sheet=(low:number,high:number,L:number,H:number,col:string,end=col,recess=false)=>{
+       grooves.quad(p(x,low,recess),p(xx,L,recess),p(xx,H,recess),p(x,high,recess),col,end)
      }
      const wall=(d:number,D:number,col:string)=>{
-       grooves.quad(p(x,d),p(xx,D),p(xx,D,halfAngle),p(x,d,halfAngle),col,'#253843')
+       grooves.quad(p(x,d),p(xx,D),p(xx,D,true),p(x,d,true),col,'#253843')
      }
      let prev=margin, last=mm
      for(let j=0;j<rows.length;j++){
@@ -219,8 +230,8 @@ export function createStack(i:number,half:boolean) {
        sheet(prev,r.low,last,s.low,'#718791','#a2b3ba')
        wall(r.low,s.low,'#687e89')
        wall(r.high,s.high,'#9aafb7')
-       sheet(r.low,r.a,s.low,s.a,'#11212a','#182935',halfAngle)
-       sheet(r.b,r.high,s.b,s.high,'#182935','#11212a',halfAngle)
+       sheet(r.low,r.a,s.low,s.a,'#11212a','#182935',true)
+       sheet(r.b,r.high,s.b,s.high,'#182935','#11212a',true)
        if(x>=h.split){
          wall(r.a,s.a,'#9aafb7')
          wall(r.b,s.b,'#687e89')
@@ -239,7 +250,7 @@ export function createStack(i:number,half:boolean) {
      plane.indices.push(index,index+1,index+2,index,index+2,index+3)
    }
    for(const {x,rows,margin} of [section[0],section[section.length-1]]){
-     const close=(a:number,b:number)=>grooves.quad(p(x,a),p(x,b),p(x,b,halfAngle),p(x,a,halfAngle),steel)
+     const close=(a:number,b:number)=>grooves.quad(p(x,a),p(x,b),p(x,b,true),p(x,a,true),steel)
      let prev=margin
      for(const {low,a,b,high} of rows){
        close(prev,low)
@@ -251,8 +262,8 @@ export function createStack(i:number,half:boolean) {
      const face=closedEnds[x?1:0], count=x?outletHoles:holes
      const w=.5+height/(2*textureSpan)
      const t=face.vertex(p(x,margin),'#ffffff',.5,0)
-     face.vertex(p(x,margin,halfAngle),'#ffffff',w,0)
-     face.vertex(p(x,breadth-margin,halfAngle),'#ffffff',w,count)
+     face.vertex(p(x,margin,true),'#ffffff',w,0)
+     face.vertex(p(x,breadth-margin,true),'#ffffff',w,count)
      face.vertex(p(x,breadth-margin),'#ffffff',.5,count)
      face.indices.push(t,t+1,t+2,t,t+2,t+3)
    }
@@ -276,9 +287,14 @@ export function createStack(i:number,half:boolean) {
        ...stations.filter(x=>x>=neck&&x<=span-neck).reverse().map(x=>V2(x,h.land(x)))]
      const openings:T.Vector2[][]=[]
      for(const c of headersFor(i).filter(t=>(t.h>breadth/2)===outer)){
-       const circle=(k:number,r:number)=>new T.Vector2(c.x+r*Math.cos(tau*k/40),c.h+r*Math.sin(tau*k/40))
+       // Cut a round manifold in global coordinates. Subtract the taper
+       // here because p() adds the local radius back at each vertex.
+       const circle=(k:number,r:number)=>{
+         const x=c.x+r*Math.cos(tau*k/40)
+         return new T.Vector2(x,c.h+r*Math.sin(tau*k/40)+innerAt(c.x)-innerAt(x))
+       }
        openings.push(Array.from({length:40},(_,j)=>circle(j,c.r+.53)))
-       const pt=(j:number,d:number,z=0):V=>{const w=circle(j,d);return [w.x,(ri+w.y)*sign,z]}
+       const pt=(j:number,d:number,z=0):V=>{const w=circle(j,d);return [w.x,(innerAt(w.x)+w.y)*sign,z]}
        for(let j=0;j<40;j++){
          const a=c.r+.04
          trim.quad(pt(j,a),pt(j+1,a),pt(j+1,a+.28),pt(j,a+.28),highlights)
@@ -310,7 +326,7 @@ export function createStack(i:number,half:boolean) {
  }
  const detailed=half?grooves.add(root,'轴向半剖 · 单孔分叉及双出口',.25,.45):null
  return Object.assign(root,{setScaleDetail(pxPerMM:number){
-    bevels.visible=pxPerMM*ro*tau*.95/n>6
+    bevels.visible=pxPerMM*frontRo*tau*.95/n>6
     filtered.visible=!bevels.visible
     if(detailed){
       detailed.visible=pxPerMM*h.pitchAt(0)/2>3.6

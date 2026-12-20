@@ -6,7 +6,7 @@ import Flow from './Flow'
 import Circuit from './Circuit'
 import {lineColors,lineNames} from './circuit3d'
 import Projection from './Projection'
-import {Mode,Lens,State,Pose,Layers as Parts,labels,stages,PackLayers,packLayers,visiblePack,defaults,palette,layerNames,phases,base,end,stackLength,coolingLength,largestStackD,wrap,splitD,compressor,fanD} from './design'
+import {Mode,Lens,State,Pose,Layers as Parts,labels,stages,PackLayers,packLayers,visiblePack,defaults,palette,layerNames,phases,base,end,stackLength,coolingLength,largestStackD,wrap,splitD,compressor,fanD,coneAngle} from './design'
 import './styles.css'
 
 const tabs=[
@@ -41,14 +41,17 @@ function Facts({rows}:{rows:(string|number)[][]}){return <dl>{rows.map(([k,v])=>
 function Legend(){return <div className="legend">{Object.values(palette).map((v,i)=><span key={i}><i style={{background:v}}/>{['新风','热气','掺混气','排气'][i]}</span>)}</div>}
 function Dimensions({close}:{close:()=>void}){
  return <div className="shade" onClick={close}><article role="dialog" aria-label="结构尺寸" aria-modal="true" onClick={e=>e.stopPropagation()}>
- <button className="close" aria-label="关闭" onClick={close} autoFocus><X size={20}/></button><h2>四级环形电堆 · 方案 C</h2>
- <p>一至四级沿轴向逐级增大，中心体从一级到二级单边内收 {(stages[0].ri-stages[1].ri).toFixed(2)} mm，二至四级共用 Φ148 内圆柱面。以下长度、直径和径向宽度均以 mm 计。</p>
- <table><thead><tr>{['级次','外径','内径','径向宽度','轴向长度'].map(h=><th key={h}>{h}</th>)}</tr></thead>
- <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{2*d.ro}</td><td>{2*d.ri}</td><td>{(d.ro-d.ri).toFixed(2)}</td><td>{d.span.toFixed(2)}</td></tr>)}</tbody></table>
+ <button className="close" aria-label="关闭" onClick={close} autoFocus><X size={20}/></button><h2>四级圆台环形电堆 · 方案 C</h2>
+ <p>内、外壁均沿气流方向收缩，半锥角为 {coneAngle}°。每级电堆中面的内外径沿用方案 C，径向宽度沿轴向保持不变。下表长度单位为 mm。</p>
+ <table><thead><tr>{['级次','中面外径','中面内径','径向宽度','轴向长度'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{2*d.nominalRo}</td><td>{2*d.nominalRi}</td><td>{(d.ro-d.ri).toFixed(2)}</td><td>{d.span.toFixed(2)}</td></tr>)}</tbody></table>
+ <h3>进出口尺寸</h3>
+ <table><thead><tr>{['级次','入口外径','出口外径','入口内径','出口内径'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th>{[d.frontRo,d.ro,d.frontRi,d.ri].map((v,k)=><td key={k}>{(2*v).toFixed(2)}</td>)}</tr>)}</tbody></table>
  <h3>轴向布置</h3><p>以首级取气段入口为零点。四级电堆合计 {stackLength.toFixed(2)} mm，计入取气、掺混和过渡段后共 {coolingLength.toFixed(2)} mm。</p>
  <table><thead><tr>{['级次','前置段','堆前位置','堆后位置','裸台阶','净高'].map(h=><th key={h}>{h}</th>)}</tr></thead>
- <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th>{[d.pack,d.x-base,d.end-base].map((v,k)=><td key={k}>{v.toFixed(2)}</td>)}<td>{d.step||'—'}</td><td>{d.netStep||'—'}</td></tr>)}</tbody></table>
- <p>台阶净高已扣除上一级单边 {wrap} mm 的包覆。Φ{splitD} 为内外涵分隔直径。</p>
+ <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th>{[d.pack,d.x-base,d.end-base].map((v,k)=><td key={k}>{v.toFixed(2)}</td>)}<td>{d.step?d.step.toFixed(2):'—'}</td><td>{d.netStep?d.netStep.toFixed(2):'—'}</td></tr>)}</tbody></table>
+ <p>裸台阶取本级入口与上一级出口的外半径差。净高已扣除上一级单边 {wrap} mm 的包覆。Φ{splitD} 为内外涵分隔直径。</p>
  <h3>单片冷却流道</h3>
  <table><thead><tr>{['级次','入口数','出口数','入口宽','出口宽','整级面积 cm²'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
@@ -64,7 +67,7 @@ function App(){
  const home=m==='overview',front=m==='front',pair=m==='pair',rec=m==='return',single=m==='single',flow=m==='flow',ej=m==='ejector',gas=m==='gas',heat=m==='heat'
  const flatFlow=flow&&flat,projected=home&&projection,view3D=!flatFlow&&!projected&&lens!=='diagram'
  const d=stages[idx],opts=lenses[m]
- const captions:Record<Mode,string>={overview:'四级环形燃料电池发动机',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'环形电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':lens==='web'?'双层蛛网式换热管路':'固定式收敛喷口',flow:phases[s.step]}
+ const captions:Record<Mode,string>={overview:'四级圆台环形电堆',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':lens==='web'?'双层蛛网式换热管路':'固定式收敛喷口',flow:phases[s.step]}
  useEffect(()=>{
    function change(){const id=address();set(prev=>({...init(id),speed:prev.speed}));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
    function key(e:KeyboardEvent){if(e.key==='Escape'){measure(false);expand(false)}}
@@ -85,11 +88,11 @@ function App(){
  const play=<div className="flex"><button className="play" onClick={()=>patch({playing:!s.playing})}>{s.playing?<Pause size={15}/>:<Play size={15}/>}{s.playing?'暂停':'播放'}</button><Seq aria="播放速度" values={['0.5×','1×','2×']} chosen={[.5,1,2].indexOf(s.speed)} on={n=>patch({speed:[.5,1,2][n]})}/></div>
  const service=(each:number[])=> <div className="services">{each.map(i=><div key={i} style={{'--line':lineColors[i]} as React.CSSProperties}><label><input type="checkbox" checked={s.services[i]} onChange={()=>patch({services:s.services.map((v,j)=>i===j?!v:v)})}/><i/>{lineNames[i]}</label><button onClick={()=>patch({services:s.services.map((_,j)=>each.filter(k=>s.services[k]).length===1&&s.services[i]||j===i)})}>{s.services[i]&&each.filter(k=>s.services[k]).length===1?'还原':'单独'}</button></div>)}</div>
  function packToggle(k:keyof PackLayers,i:number){patch({packs:s.packs.map((p,j)=>i===j?{...p,[k]:!p[k]}:p)})}
- const sizeInfo=single?[['外径 / 内径',2*d.ro+' / '+2*d.ri+' mm'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],['波瓣段 / 初混段','45 / 20 mm'],[idx?'取气台阶净高':'进气环隙',idx?d.netStep+' mm':(d.ro-compressor.seatR)+' mm'],...(idx?[['冷气罩前伸',d.hoodLead+' mm']]:[]),['连续扩压段',d.diffuser.toFixed(2)+' mm']]:lens==='join'?[['风扇直径',fanD+' mm'],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['最大电堆外径',largestStackD+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
+ const sizeInfo=single?[['中面外径 / 内径',2*d.nominalRo+' / '+2*d.nominalRi+' mm'],['入口外径 / 内径',(2*d.frontRo).toFixed(2)+' / '+(2*d.frontRi).toFixed(2)+' mm'],['出口外径 / 内径',(2*d.ro).toFixed(2)+' / '+(2*d.ri).toFixed(2)+' mm'],['半锥角',coneAngle+'°'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],['波瓣段 / 初混段','45 / 20 mm'],[idx?'取气台阶净高':'进气环隙',(idx?d.netStep:d.frontRo-compressor.seatR).toFixed(2)+' mm'],...(idx?[['冷气罩前伸',d.hoodLead+' mm']]:[]),['连续扩压段',d.diffuser.toFixed(2)+' mm']]:lens==='join'?[['风扇直径',fanD+' mm'],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['最大电堆外径',largestStackD.toFixed(2)+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
 
  return <div className={'app'+(large?' cinema':'')}>
   <header><div className="brand"><Aperture size={27}/></div><h1>氢能燃料电池发动机</h1><span className="mark">FC110 · C</span>
-   <div className="head-meta"><i className="indicator"/>四级环形电堆</div><button className="about" onClick={()=>measure(true)} title="结构尺寸"><Ruler size={17}/>结构尺寸</button>
+   <div className="head-meta"><i className="indicator"/>四级圆台电堆</div><button className="about" onClick={()=>measure(true)} title="结构尺寸"><Ruler size={17}/>结构尺寸</button>
   </header>
   <nav>{tabs.map(([id,label,Icon])=><a key={id} href={'#'+id} aria-current={m===id?'page':undefined} onClick={()=>{if(m===id)project(false)}}><Icon size={18}/>{label}</a>)}</nav>
   <main><div className="stage">
@@ -125,7 +128,7 @@ function App(){
     {service(single||pair||lens==='connections'?[0,1,2,3]:lens==='separator'?[1,2,3,5]:heat?lens==='assembly'?[4,2,1,0,3,5]:[4,2,1,3,5]:[0,1,2,3,4,5])}</section>}
    {heat&&lens==='assembly'&&<Block title="部件显隐">{list(['cells','pipes','tailDuct','nozzle'])}</Block>}
    {rec&&<Block title="部件显隐">{list(['cells','pipes','mix','casing','lines'])}</Block>}
-   {ej&&lens!=='lobes'&&<Block title="部件显隐"><div className="checks">{(lens==='assembly'?['mix','casing','cells']:['mix','pipes','casing']).map((k,j)=><label key={k}><input type="checkbox" checked={l[k as keyof Parts]} onChange={()=>toggle(k as keyof Parts)}/>{lens==='assembly'?['波瓣隔板与热侧内壁','冷侧导流壁与唇口','环形电堆'][j]:['波瓣隔板','热侧内壁','冷侧导流壁与唇口'][j]}</label>)}</div></Block>}
+   {ej&&lens!=='lobes'&&<Block title="部件显隐"><div className="checks">{(lens==='assembly'?['mix','casing','cells']:['mix','pipes','casing']).map((k,j)=><label key={k}><input type="checkbox" checked={l[k as keyof Parts]} onChange={()=>toggle(k as keyof Parts)}/>{lens==='assembly'?['波瓣隔板与热侧内壁','冷侧导流壁与唇口','圆台环形电堆'][j]:['波瓣隔板','热侧内壁','冷侧导流壁与唇口'][j]}</label>)}</div></Block>}
    {(home||front||ej||single||heat)&&<Block title="几何尺寸"><Facts rows={sizeInfo}/></Block>}
   </aside></main>
   {dims&&<Dimensions close={()=>measure(false)}/>}

@@ -5,11 +5,12 @@ import {headersFor} from './headers'
 export type V=[number,number,number]
 
 // Each passage bifurcates once, midway between the two flat faces. Both
-// daughters keep the parent's angular height; their combined width is the
-// inlet width. Shift the pitches locally around each sealed gas manifold.
+// daughters share their parent's circumferential height at the local mean
+// radius. Shift the pitches locally around each sealed gas manifold.
 export function slotField(i:number) {
-  const {name,holes,outletHoles,span,midR,ri,ro,width,height}=stages[i]
-  const breadth=ro-ri, edge=1.20, halfAngle=height/(2*midR)
+  const {name,holes,outletHoles,span,innerAt,ri,ro,width,height}=stages[i]
+  const breadth=ro-ri, edge=1.20
+  const halfAngleAt=(x:number)=>height/(2*innerAt(x)+breadth)
   const port=headersFor(i)[1]
   const gallery=port.h+port.r+.75
   if(outletHoles!==holes*2||gallery>=breadth/2)throw Error(name+'流道几何无效')
@@ -39,7 +40,7 @@ export function slotField(i:number) {
   const sub=[0,2.5,3.5,4.5,5,5.5,6.5,7.5,8.5,9.5,10.5,14,17.5,18.5,19.5,20.5,21.5,22.5,23.5,24.5,25.5]
   const nose=[0,.009,.03,.075,.16,.28,.43,.59,.75,.89,1].map(t=>split+run*t)
   const stations=[...sub,...nose,...sub.map(x=>span-x).reverse()]
-  return {breadth,edge,halfAngle,land,pitchAt,split,ribAt,section,stations}
+  return {breadth,edge,halfAngleAt,land,pitchAt,split,ribAt,section,stations}
 }
 
 // One repeating cell per texture keeps every mip level aligned, even at

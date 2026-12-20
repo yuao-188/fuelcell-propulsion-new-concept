@@ -34,7 +34,7 @@ export default function Projection(){
      <path d="M18 -98 Q36 -138 69 -187" stroke="#125c64" strokeOpacity=".2" strokeWidth=".8" fill="none"/>
    </g>)}
    <circle r={outer} fill="none" stroke="#0a7071" strokeWidth="2"/>
-   <circle r={inner} fill="#e9f3f4" stroke="#defafa" strokeWidth="1.05" strokeDasharray="3 2"/>
+   <circle r={inner} fill="#e9f3f4"/>
    <circle r={outer*envelopeD/fanD} fill="#d9a259" stroke="#90531f" strokeWidth=".7"/>
 
    <circle r={stack} fill={paint('core')} stroke="#354d59" strokeWidth="1.7"/>
@@ -42,6 +42,7 @@ export default function Projection(){
    <circle r={bore} fill="#273d49" stroke="#cddce0" strokeWidth="2.5"/>
    <circle r={outer*2*last.ri/fanD} fill={paint('hub')} stroke="#9bb7c2" strokeWidth="1.2"/>
    <circle r={outer*242/fanD} fill={paint('hub')} stroke="#95aebd" strokeWidth=".9"/>
+   <circle r={inner} fill="none" stroke="#defafa" strokeWidth="1.05" strokeDasharray="3 2"/>
    <g className="bp-dim">
     <path d={`M${inner} 0H${outer}`} stroke="#f2ffff" strokeWidth="5"/>
     <path d={`M${inner} 0H${outer}`} stroke="#124a51" strokeWidth="1.8"/>
@@ -60,7 +61,7 @@ export default function Projection(){
      <div><i/>末级电堆前端<b>Φ{(last.frontRo*2).toFixed(2)}</b></div>
      <div><i/>单边净宽<b>{width} mm</b></div>
     </div>
-    <div className="bp-note">虚线为分隔参考圆，末级包覆外径 Φ{envelopeD} mm。</div>
+    <div className="bp-note">虚线为分隔参考圆，末级含紧固件包络 Φ{envelopeD.toFixed(2)} mm。</div>
   </div>
  </div>
 }

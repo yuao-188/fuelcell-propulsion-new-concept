@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {headers,headersFor,nozzleR} from './headers'
-import {base,stages,tail,compressor} from './design'
+import {headers,headersFor,nozzleR,keyDepth} from './headers'
+import {base,stages,tail,compressor,serviceR,serviceWall} from './design'
 import {sleeve,point as P,ports,rails,rad} from './penetrations'
 
 export const lineColors=[...headers.map(t=>t.color),'#7557bd','#4d789e']
@@ -86,7 +86,7 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
  }
  // Support each interstage run at a clear station between branch groups.
  // The cathode coupling is bored through. Each service clamp has its own
- // curved foot against the inner surface of the 67.6 mm service barrel.
+ // curved foot against the inner surface of the reduced service barrel.
  const joints=stages.slice(1).flatMap((st,j)=>includes(j)&&includes(j+1)?[st.start+st.pack*.55]:[])
  function fittings(k:number,x:number){
    const {r,theta:a,size}=rails[k]
@@ -107,16 +107,17 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
    }
    // Extrude a saddle with both mating radii instead of extending a
    // support pin through the pipe. Local coordinates are axial/radial.
+   const innerR=serviceR-serviceWall, pad=innerR-3.5
    const bracket=(start:number,end:number,width:number,foot:boolean)=>{
      const shape=new T.Shape()
      for(let j=0;j<=18;j++){
        const u=j/9-1,z=u*width
-       const y=foot?63:r+Math.sqrt((size+1.9)**2-z*z)
+       const y=foot?pad:r+Math.sqrt((size+1.9)**2-z*z)
        if(!j)shape.moveTo(y,z);else shape.lineTo(y,z)
      }
      for(let j=18;j>=0;j--){
        const z=(j/9-1)*width
-       shape.lineTo(foot?Math.sqrt(67.6**2-z*z):63,z)
+       shape.lineTo(foot?Math.sqrt(innerR**2-z*z):pad,z)
      }
      shape.closePath()
      const g=new T.ExtrudeGeometry(shape,{depth:end-start,bevelEnabled:false})
@@ -127,8 +128,8 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
    bracket(-2.55,2.55,2.85,false)
    bracket(-7,7,4.7,true)
    for(const side of [-1,1]){
-     stem(x+side*4.95,a,62.55,63,1.85,polish,16)
-     stem(x+side*4.95,a,61.23,62.55,1.48,steel,6)
+     stem(x+side*4.95,a,pad-.45,pad,1.85,polish,16)
+     stem(x+side*4.95,a,pad-1.77,pad-.45,1.48,steel,6)
    }
  }
  for(const [k,t] of rails.entries()){
@@ -162,21 +163,22 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      if(k)shaft(x-4.65,x+4.65,r,a,size+.52,color,22)
      else stem(x,a,17.7,21.5,t.bore+2,deep)
      ferrule(P(x,54,a),ve(a),t.bore,1.02)
-     // Each sealed bulkhead passes through a single R70 service barrel.
-     stem(x,a,57,66,t.bore,color,20,nozzleR)
-     stem(x,a,65.7,70.45,t.bore+.94,steel)
-     stem(x,a,64.1,66.3,t.bore+1.7,deep)
-     stem(x,a,70.05,71.35,t.bore+1.85,polish)
+     // Every sealed feedthrough shares the local centre-body wall datum.
+     const barrel=i?serviceR:70
+     stem(x,a,57,barrel-4,t.bore,color,20,nozzleR)
+     stem(x,a,barrel-4.3,barrel+.45,t.bore+.94,steel)
+     stem(x,a,barrel-5.9,barrel-3.7,t.bore+1.7,deep)
+     stem(x,a,barrel+.05,barrel+1.35,t.bore+1.85,polish)
      const seat=rootR-(i===0?2.8:1.8)
-     stem(x,a,71.35,seat,nozzleR,color)
+     stem(x,a,barrel+1.35,seat,nozzleR,color)
      if(i===0){
-       ferrule(P(x,(71.35+seat)/2,a),ve(a),nozzleR,1.1)
+       ferrule(P(x,(barrel+1.35+seat)/2,a),ve(a),nozzleR,1.1)
        // A gland spans the 2 mm tapered return sleeve below the stack.
        stem(x,a,seat,rootR-.50,t.bore+.88,steel,32)
        stem(x,a,seat-.85,seat,t.bore+1.28,deep,32)
      }
      // Reach the recessed socket (+0.36 mm) even on the uphill edge.
-     const shoulder=rootR+.36+(nozzleR+.28)*s.slope+.10
+     const shoulder=rootR+keyDepth+(nozzleR+.28)*s.slope+.10
      stem(x,a,i===0?rootR-.50:seat,shoulder,nozzleR+.28,steel,32)
      if(outer){
        const sg=Math.sign(hX-x)
