@@ -11,12 +11,11 @@ import {circuit,intakeConnection} from './circuit3d'
 import {createNozzle} from './nozzle'
 import {State,base,stages,end,tail,nozzleX,compressor} from './design'
 const preset=(s:State)=>{
- const {x,r,frontRo:ro,midR,span,start,pack,lead}=stages[s.idx]
+ const {x,r,frontRo:ro,midR,span,start,pack,lead,hoodLead}=stages[s.idx]
  const fit=(target:number[],width:number,height:number,angle:number[]=[-.35,.23,1])=>({target,width,height,angle})
  switch(s.mode){
   case 'front':
    if(s.lens==='join')return fit([stages[0].x/2,0,0],stages[0].x+66,466,[-.12,.095,1])
-   if(s.lens==='drive')return fit([323,0,0],394,380,[-.62,.28,1])
    if(s.lens==='buffer')return fit([(base+stages[0].x)/2,0,0],254,237,[-.29,.15,1])
    if(s.lens==='wheel')return fit([compressor.eye+(s.layers.compressorCase?49:28),0,0],266,s.layers.compressorCase?240:177,[-1.24,.31,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
@@ -32,9 +31,10 @@ const preset=(s:State)=>{
    if(s.lens==='nozzle')return fit([nozzleX+56,0,0],735,656,[.86,.23,1])
    return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
-   if(s.lens==='sector')return fit([pack/2+lead/2,midR+(s.idx===3?6:1),-4],pack*1.64,ro+20,[.09,.11,1])
+   if(s.lens==='sector')return fit([(pack+lead-hoodLead)/2,midR+(s.idx===3?6:1),-4],pack*1.64+hoodLead,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+27,r-5,0],244,182,[1,.62,.32])
-   if(s.lens==='ring')return fit([pack/2+lead/2,0,s.half?-40:0],680,615,[-1,.26,.55])
+   if(s.lens==='ring')return fit([(pack+lead-hoodLead)/2,0,s.half?-40:0],680,615,[-1,.26,.55])
+   if(hoodLead)return fit([start+(pack-hoodLead)/2,midR-6,-12],pack+185,ro+44,[.055,.08,1])
    return fit([start+pack/2,midR-9,-12],pack+260,ro+76,[.1,.14,1])
   case 'return':
    if(s.lens==='near')return fit([base+76,133,0],336,244,[.06,.085,1])
@@ -96,14 +96,13 @@ export default function Viewer({s}:{s:State}){
    front.group.visible=full||showBoost
    if(!front.group.visible)return
    const isolated=v.lens==='wheel'||v.lens==='buffer'
-   const detail=v.lens==='drive'
-   const focus=v.lens==='join'||isolated||detail
+   const focus=v.lens==='join'||isolated
    front.setSection(v.half)
    const l=v.layers
-   front.setLayers({...l,detail,nacelle:full&&!focus&&l.nacelle,fan:full&&!isolated&&!detail&&l.fan,
-      stator:full&&!focus&&l.stator,motor:full&&!isolated&&l.motor,adapter:full&&!isolated&&!detail&&l.adapter,
-      inlet:full&&!detail&&v.lens!=='wheel'&&l.inlet,compressor:!detail&&l.compressor&&(full||v.mode!=='pair'||v.services[0]),
-      compressorCase:!detail&&l.compressorCase&&(full||v.mode!=='pair'||v.services[0])})
+   front.setLayers({...l,nacelle:full&&!focus&&l.nacelle,fan:full&&!isolated&&l.fan,
+      stator:full&&!focus&&l.stator,motor:full&&!isolated&&l.motor,adapter:full&&!isolated&&l.adapter,
+      inlet:full&&v.lens!=='wheel'&&l.inlet,compressor:l.compressor&&(full||v.mode!=='pair'||v.services[0]),
+      compressorCase:l.compressorCase&&(full||v.mode!=='pair'||v.services[0])})
   }
   function resize(){
     if(!el.clientWidth || !el.clientHeight)return
@@ -116,7 +115,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'){
       const {mode,lens}=active.current
-      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer','drive'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?240:lens==='drive'?380:450:mode==='gas'&&lens==='separator'?280:620
+      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?240:450:mode==='gas'&&lens==='separator'?280:620
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)

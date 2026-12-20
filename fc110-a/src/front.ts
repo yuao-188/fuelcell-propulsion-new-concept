@@ -6,7 +6,6 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type FrontLayers={
   nacelle:boolean, compressorCase:boolean,
-  caps?:boolean, coils?:boolean, skin?:boolean, detail?:boolean,
   inlet?:boolean, adapter?:boolean, fan?:boolean, stator?:boolean, motor?:boolean, compressor?:boolean
 }
 type P=[number,number]
@@ -167,7 +166,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   mount.name='主电机外部安装机匣'
   motor.add(mount)
   const cutHub=solidHub(fan,mount,turned)
-  const driveModel=createDrive(motor,turned)
+  const cutDrive=createDrive(motor,turned)
 
   const metal=(color:string,finish='casing-satin')=>{
     const mat=new T.MeshStandardMaterial({color,metalness:.75,roughness:.32,side:T.DoubleSide})
@@ -357,7 +356,7 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     if(halfView===half)return
     halfView=half
     cutHub(half)
-    driveModel.section(half)
+    cutDrive(half)
     for(const s of sectional)s.object.geometry=half?s.half:s.full
     for(const mat of clipped){
       mat.clippingPlanes=half?[sectionPlane]:null
@@ -369,10 +368,6 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     fan.visible=v.fan??true
     stator.visible=v.stator??true
     motor.visible=v.motor??true
-    mount.visible=!v.detail
-    driveModel.shell.visible=v.skin??true
-    driveModel.caps.visible=v.caps??true
-    driveModel.coils.visible=v.coils??true
     compressor.visible=v.compressor??true
     casing.visible=v.compressorCase
     inlet.visible=v.inlet??true

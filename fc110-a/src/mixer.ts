@@ -14,11 +14,11 @@ export function mixerDims(i:number){
  const d=stages[i], {r,slot}=d
  const inLow=[132,149,74,74][i],inMid=i?stages[i-1].ro+wrap/2:compressor.seatR-1.25
  const inHigh=d.ro
- // The hot side remains a broad passage. The sinusoidal rim moves all
- // three boundaries together, leaving the annular throat unobstructed.
+ // Preserve the two throat boundaries. Only the separator turns farther
+ // inward on the interstage mixers, with zero displacement at its root.
  const hotGap=[21,26,60,78][i]
  const lo=r-(hotGap+slot)/2,hi=r+(hotGap+slot)/2
- return {...d,lo,hi,inLow,inMid,inHigh,split:hi-slot,splitterHalf:i?wrap/2:1.25}
+ return {...d,lo,hi,inLow,inMid,inHigh,hoodStart:d.lead-d.hoodLead,split:hi-slot-d.dividerDrop,splitterHalf:i?wrap/2:1.25}
 }
 type Dimensions=ReturnType<typeof mixerDims>
 export function profile(d:Dimensions,x:number,w=0){
@@ -162,13 +162,13 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const land=(x:number)=>ease((x-mixed)/diffuser)
   const skinR:Rim=(x,w)=>outer(x,w)+1.9-.7*land(x)
   wall('热侧导流内壁',duct,xs,(x,w)=>inner(x,w)-2+.8*land(x),inner,'#456679','#90b1c0')
-  wall('冷侧收敛喷嘴',hood,xs,outer,skinR,'#99afbd','#e0eef4')
-  const lowN=waves*(part==='whole'?6:15)
-  // The cold wall itself is the exposed flow surface. Roll its inlet edge
-  // back into the wall, leaving all four fresh-air entrances open.
-  const lip=steps(lead-0.95,lead,14)
-  const h=(x:number)=>Math.sqrt(Math.max(0,.95**2-(x-lead)**2))
-  wall('圆弧进气唇缘',hood,lip,x=>d.inHigh+.95-h(x),x=>d.inHigh+.95+h(x),'#c9d8df','#f0f5f8',lowN)
+  // Only the cold wall reaches back over the preceding stack. Share the
+  // circumferential samples at the rolled edge to avoid a visible seam.
+  const shellXs=d.hoodLead?[d.hoodStart,...xs]:xs
+  wall('冷侧收敛喷嘴',hood,shellXs,outer,skinR,'#99afbd','#e0eef4')
+  const lip=steps(d.hoodStart-.95,d.hoodStart,14)
+  const h=(x:number)=>Math.sqrt(Math.max(0,.95**2-(x-d.hoodStart)**2))
+  wall('圆弧进气唇缘',hood,lip,x=>d.inHigh+.95-h(x),x=>d.inHigh+.95+h(x),'#c9d8df','#f0f5f8',n)
   wall('出口压边',hood,endBand,skinR,
     (x,w)=>lerp(skinR(x,w)+.17,d.frontRo+clampRise,ease(Math.min(x-(L-7),L-.25-x)/1.25)),
     '#bfd0d9','#e0edf0',n)
