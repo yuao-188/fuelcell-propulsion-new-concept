@@ -1,11 +1,53 @@
 import * as T from 'three'
-import {stages} from './design'
+import {stages,clampRise,wrap} from './design'
 import {headersFor,sectors,nozzleR} from './headers'
 import {Surface,slotField,apertureMap,sectionMap,textureSpan,type V} from './plateFields'
 
 const silver='#b7c9d2', highlights='#deeaee', graphite='#35454f', dark='#172731', steel='#748c98'
 const tau=Math.PI*2
-const neck=5
+const neck=9.5
+const screwCount=36, divisions=5*screwCount, seatX=4.25
+const landHeight=(rear:boolean)=>rear?wrap-1.5:clampRise-.35
+
+// Each screw bears on the middle of a single, flat facet. Both end rows
+// share the same head, washer and blind hex socket in one draw call.
+function retainers(parent:T.Group,ro:number,span:number,half:boolean){
+ const detail=new Surface(), sides=18
+ const point=(j:number,r:number,y:number,hex=false):V=>{
+   const a=tau*j/sides
+   if(hex)r*=Math.cos(Math.PI/6)/Math.cos((j%3-1.5)*tau/sides)
+   return [r*Math.cos(a),y,r*Math.sin(a)]
+ }
+ const section:[number,number,string,boolean?][]=[
+   [2.58,0,dark],[2.58,.14,steel],[2.43,.28,'#526471'],[2.03,.28,steel],
+   [2.03,1.05,highlights],[1.78,1.27,'#d9e4e9'],[1.12,1.27,steel,true],
+   [.96,1.12,'#243745',true],[.96,.49,'#0b1821',true]
+ ]
+ for(let j=0;j<sides;j++){
+   for(let k=1;k<section.length;k++){
+     const [a,h,c,hex]=section[k-1],[b,v,,shape]=section[k]
+     detail.quad(point(j,a,h,hex),point(j,b,v,shape),
+       point(j+1,b,v,shape),point(j+1,a,h,hex),c)
+   }
+   const q=detail.vertex(point(j,.96,.49,true),'#0b1821')
+   detail.vertex(point(j+1,.96,.49,true),'#0b1821');detail.vertex([0,.49,0],'#0b1821')
+   detail.indices.push(q,q+1,q+2)
+ }
+ const source=detail.add(new T.Group(),'内六角压紧螺钉与垫圈',.69,.28)
+ const n=half?screwCount/2:screwCount
+ const bolts=new T.InstancedMesh(source.geometry,source.material,2*n)
+ bolts.name=source.name
+ const mat=new T.Matrix4()
+ for(const back of [false,true]){
+   const r=(ro+landHeight(back))*Math.cos(Math.PI/divisions)
+   for(let k=0;k<n;k++){
+     const a=-(k+.5)*tau/screwCount
+     mat.makeRotationX(a).setPosition(back?span-seatX:seatX,r*Math.cos(a),r*Math.sin(a))
+     bolts.setMatrixAt((back?n:0)+k,mat)
+   }
+ }
+ parent.add(bolts)
+}
 
 // Filter a single circumferential pitch when individual bevels project to
 // fractions of a pixel. The two cylindrical skins use the exact sector boundaries.
@@ -120,21 +162,35 @@ export function createStack(i:number,half:boolean) {
      trim.quad(f(j,socket),f(j+1,socket),f(j+1,socket+.32),f(j,socket+.32),silver)
    }
  }
- // Narrow silver end retainers with rolled inner/outer lips, dark rebates and
- // a bright machined shoulder, entirely inside the specified stack envelope.
- const profile:[number,number,string][]=[
+ // The inlet shoulder matches the diffuser lip. At the outlet the full
+ // 4 mm step lands against the next divider, including the machined seat.
+ type Profile=[number,number,string][]
+ const inner:Profile=[
     [0,edge,steel],[0,.65,highlights],[.53,0,silver],[1.25,0,'#92a8b1'],
     [1.76,0,'#4b626f'],[1.96,.17,'#142c3a'],[2.45,.17,'#bdcbd2'],
     [2.65,0,'#aabec7'],[4.12,0,'#c8d8de'],[4.35,.18,'#435b65'],
-    [4.53,.18,'#1d333f'],[neck,.36,graphite]
+    [4.53,.18,'#1d333f'],[5,.36,graphite],[neck,.36,graphite]
  ]
+ const outerProfile=(back:boolean):Profile=>{
+   const crown=back?wrap:clampRise,seat=landHeight(back)
+   return [
+     [0,edge,steel],[0,-crown,silver],[.74,-crown,highlights],
+     [1.13,-seat,'#4b5e67'],[1.23,.17,dark],[1.47,.17,steel],
+     [1.57,-seat,'#95a9b4'],[6.93,-seat,highlights],
+     [7.15,-seat+.2,steel],[8.5,0,'#4a5d6a'],[8.72,.2,dark],
+     [9,.2,'#192b37'],[neck,.36,graphite]
+   ]
+ }
+ retainers(root,ro,span,half)
  for(const [radius,dir] of [[ri,1],[ro,-1]])for(const back of [true,false]){
+   const profile=dir===1?inner:outerProfile(back)
+   const count=dir===1?240:divisions
    const X=(x:number)=>back?span-x:x
    for(let j=0;j<profile.length-1;j++){
      const [x,y,col]=profile[j],[xx,yy]=profile[j+1]
      let t=-1
-     for(let k=0;k<=(half?120:240);k++){
-       const a=k*tau/240,now=trim.vertex(at(X(x),radius+dir*y,a),col)
+     for(let k=0;k<=(half?count/2:count);k++){
+       const a=k*tau/count,now=trim.vertex(at(X(x),radius+dir*y,a),col)
        trim.vertex(at(X(xx),radius+dir*yy,a),col)
        if(k)trim.indices.push(t,t+1,now+1,t,now+1,now)
        t=now
@@ -211,6 +267,7 @@ export function createStack(i:number,half:boolean) {
      }
      for(const back of [true,false]){
        const X=(t:number)=>back?span-t:t
+       const profile=outer?outerProfile(back):inner
        const lip=profile.map(([x,z])=>V2(X(x),z))
        const cap=stations.filter(x=>x>0&&x<=neck).reverse().map(x=>V2(X(x),h.land(x)))
        polygon(trim,[...lip,...cap],[],silver)

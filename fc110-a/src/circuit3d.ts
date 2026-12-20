@@ -84,8 +84,56 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false){
      shaft(right+1,right+4,0,0,18.3,deep,36,14.4)
    }
  }
+ // Support each interstage run at a clear station between branch groups.
+ // The cathode coupling is bored through. Each service clamp has its own
+ // curved foot against the inner surface of the 67.6 mm service barrel.
+ const joints=stages.slice(1).flatMap((st,j)=>includes(j)&&includes(j+1)?[st.start+st.pack*.55]:[])
+ function fittings(k:number,x:number){
+   const {r,theta:a,size}=rails[k]
+   if(!k){
+     for(const [u,v,r0,r1,c] of [
+       [-6.5,-.65,18,19.8,steel],[-.65,.65,18,20.1,deep],[.65,6.5,18,19.8,steel],
+       [-5,-3.8,19.8,20.65,polish],[3.8,5,19.8,20.65,polish]
+     ] as const)parts[k].add(sleeve(x+u,x+v,r0,r1,[],cut,mat(c,.78),'阴极主管接头与密封带'))
+     return
+   }
+   const bands=[
+     [-4.8,4.8,size,size+.85,deep],[-3.8,3.8,size+.85,size+1.9,steel],
+     [-3.6,-2.55,size+1.9,size+2.2,polish],[2.55,3.6,size+1.9,size+2.2,polish]
+   ] as const
+   for(const [u,v,ri,ro,c] of bands){
+     const clip=sleeve(x+u,x+v,ri,ro,[],false,mat(c,.71),'管路鞍形卡箍')
+     clip.position.copy(P(0,r,a));parts[k].add(clip)
+   }
+   // Extrude a saddle with both mating radii instead of extending a
+   // support pin through the pipe. Local coordinates are axial/radial.
+   const bracket=(start:number,end:number,width:number,foot:boolean)=>{
+     const shape=new T.Shape()
+     for(let j=0;j<=18;j++){
+       const u=j/9-1,z=u*width
+       const y=foot?63:r+Math.sqrt((size+1.9)**2-z*z)
+       if(!j)shape.moveTo(y,z);else shape.lineTo(y,z)
+     }
+     for(let j=18;j>=0;j--){
+       const z=(j/9-1)*width
+       shape.lineTo(foot?Math.sqrt(67.6**2-z*z):63,z)
+     }
+     shape.closePath()
+     const g=new T.ExtrudeGeometry(shape,{depth:end-start,bevelEnabled:false})
+     g.applyMatrix4(new T.Matrix4().makeBasis(Y,Z,X)).rotateX(-a*rad).translate(x+start,0,0)
+     g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i))
+     add(g,foot?deep:steel)
+   }
+   bracket(-2.55,2.55,2.85,false)
+   bracket(-7,7,4.7,true)
+   for(const side of [-1,1]){
+     stem(x+side*4.95,a,62.55,63,1.85,polish,16)
+     stem(x+side*4.95,a,61.23,62.55,1.48,steel,6)
+   }
+ }
  for(const [k,t] of rails.entries()){
    id=k
+   for(const x of joints)fittings(k,x)
    const color=lineColors[k],{theta:a,r,size}=t
    if(k){
      const first=ports.find(p=>p.service===k)!.x

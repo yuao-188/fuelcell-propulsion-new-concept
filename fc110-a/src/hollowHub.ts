@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {millFinish} from './motor'
 
 type Section=[number,number]
 type Turned=(path:Section[],half:boolean)=>T.BufferGeometry
@@ -165,7 +166,14 @@ function intakeShoulder(){
  * fixed, vented shoulder. Its aft register is x=232, R151..156. */
 export function solidHub(fan:T.Group,motor:T.Group,turned:Turned):(half:boolean)=>void{
   const cuts:{node:T.Mesh,whole:T.BufferGeometry,section:T.BufferGeometry}[]=[]
-  const cut=(node:T.Mesh,section=axialCut(node.geometry))=>cuts.push({node,whole:node.geometry,section})
+  const cut=(node:T.Mesh,section=axialCut(node.geometry))=>{
+    const hub=node.name==='风扇实心整流锥'
+    if(hub||node.userData.id==='fan'||node.name==='fan'){
+      const mat=node.material as T.MeshStandardMaterial
+      if(!mat.map)millFinish(node.geometry,section,mat,hub?0:110,hub?110:210,hub?121:600)
+    }
+    cuts.push({node,whole:node.geometry,section})
+  }
   const original=fan.children.find(node=>(node.userData.id||node.name)==='fan') as T.Mesh
   cut(original)
   const part=(g:T.Group,name:string,shape:T.BufferGeometry,color:string,finish:string,section?:T.BufferGeometry)=>{
@@ -185,4 +193,3 @@ export function solidHub(fan:T.Group,motor:T.Group,turned:Turned):(half:boolean)
     for(const {node,whole,section} of cuts)node.geometry=half?section:whole
   }
 }
-

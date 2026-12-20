@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {base,drive,compressor as dims} from './design'
 import {solidHub} from './hollowHub'
+import {capScrew} from './fastener'
 import {createDrive} from './motor'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
@@ -216,6 +217,68 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
     radial(parent,'径向六角紧固件',geom,silver,n,0)
   }
 
+  const fastener=metal('#ffffff','machined-fastener')
+  fastener.vertexColors=true
+  function fix(parent:T.Group,label:string,x:number,r:number,n:number,size:number,h:number,axis=0,phase=.5){
+    const g=capScrew(size,h,axis?0:r)
+    if(axis)g.rotateZ(-axis*Math.PI/2)
+    g.translate(x,r,0)
+    radial(parent,label,g,fastener,n,phase)
+  }
+  // A replaceable clamping strip bears on the barrel, with separate dark
+  // bedding and lightly chamfered edges. The washer follows its curvature.
+  function retainer(parent:T.Group,label:string,x:number,r:number,w:number,rise:number,n:number,size:number,mat=steel){
+    const a=x-w/2,b=x+w/2
+    sleeve(parent,label+'隔垫',a-.55,b+.55,r,r+.42,seal)
+    shell(parent,label,[[a,r+.42],[a+.85,r+rise],[b-.85,r+rise],[b,r+.42]],mat)
+    fix(parent,label+'沉座螺钉',x,r+rise,n,size,size*.56)
+  }
+  // Reuse the 24 bores in the GLB flange. The rear bolt circle is Ø1253.3.
+  fix(nacelle,'短涵道后法兰螺栓',380,626.65,24,6.2,5.6,1)
+  const skin=612.13379
+  retainer(nacelle,'进气口唇圈压条',14.5,skin,12,1.6,48,4.6,silver)
+  retainer(nacelle,'静叶前支座外箍',237,skin,13,2.6,30,4.9)
+  retainer(nacelle,'静叶后支座外箍',282,skin,13,2.6,30,4.9)
+  // Port covers on the two existing machined flats, at ±80 degrees.
+  for(const a of [-80,80]){
+    const group=new T.Group()
+    group.rotation.x=a*Math.PI/180
+    group.name='短涵道侧检修盖'
+    nacelle.add(group)
+    const plate=(length:number,width:number,radius:number,depth:number,y:number,m:T.MeshStandardMaterial)=>{
+      const x=325-length/2,b=x+length,z=-width/2,c=width/2,r=radius
+      const shape=new T.Shape()
+      shape.moveTo(x+r,z);shape.lineTo(b-r,z);shape.quadraticCurveTo(b,z,b,z+r)
+      shape.lineTo(b,c-r);shape.quadraticCurveTo(b,c,b-r,c)
+      shape.lineTo(x+r,c);shape.quadraticCurveTo(x,c,x,c-r)
+      shape.lineTo(x,z+r);shape.quadraticCurveTo(x,z,x+r,z)
+      shape.closePath()
+      const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:5})
+      g.rotateX(-Math.PI/2)
+      const p=g.getAttribute('position')
+      for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)+Math.sqrt(y*y-p.getZ(j)**2))
+      g.computeVertexNormals()
+      const mat=m.clone();clipped.add(mat)
+      part(group,group.name,g,mat)
+    }
+    plate(58,94,8,.7,skin,seal)
+    plate(55,91,7,1.6,skin+.7,silver)
+    for(const x of [304,346])for(const z of [-37,0,37]){
+      const g=capScrew(3.9,1.6,skin+2.3).translate(x,skin+2.3,0).rotateX(Math.asin(z/(skin+2.3)))
+      const m=fastener.clone();clipped.add(m)
+      part(group,'检修盖紧固件',g,m)
+    }
+  }
+  fix(motor,'风扇联轴盘螺栓',218,44,10,4.1,3.3,1)
+  fix(motor,'前端盖锁紧螺钉',drive.front-1.3,133.5,18,5.3,4.2,-1)
+  fix(motor,'后端盖锁紧螺钉',drive.rear+1.3,133.5,18,5.3,4.2,1)
+
+  // Lock the two accessible cylindrical shoulders to the mounting rings.
+  for(const [a,b] of [[305,310],[358,363]]){
+    shell(mount,'筒体端肩密封圈',[[a,144],[a,145.25],[b,145.25],[b,144]],seal)
+    shell(mount,'筒体止动环',[[a+.75,145.25],[a+1.25,146.1],[b-1.25,146.1],[b-.75,145.25]],steel)
+  }
+  fix(mount,'电机后盖径向定位螺钉',403.5,156,18,3.65,1.7)
   // Front ventilation windows immediately behind the fan feed the end bell.
   sleeve(mount,'前机匣与静叶根座',232,264,151,156,navy)
   shell(mount,'静叶根部固定机匣',[[264,151],[264,156],[287,156],
@@ -227,7 +290,14 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   radial(stator,'出口整流静叶 · 30 片',exitGuideVane(),silver,30)
   bolts(stator,239,159,30,2,1.1)
   bolts(stator,281,159,30,2,1.1)
-  sleeve(mount,'后端定位环',427,430,156,157.2,steel)
+  // The rear plenum has a raised outer land and a smaller locator at its
+  // shoulder. No fastener reaches into the compressor air passage.
+  shell(adapter,'电机后法兰内座',[[438,97],[435,100],[435,124],[438,127]],steel)
+  fix(adapter,'后法兰内侧锁紧件',435,112,16,5.2,3.7,-1)
+  shell(adapter,'集气腔支座止口',[[438,52],[436,54],[436,66],[438,68]],silver)
+  fix(adapter,'集气腔座紧固件',436,60,12,3.5,2.8,-1)
+  retainer(mount,'电机后法兰定位箍',428.5,156,12,2.6,24,4.3)
+  sleeve(adapter,'安装法兰外侧密封带',437,438,156,156.55,seal)
 
   // Common end flange. The forward face of the first return bend sits directly
   // behind the ventilated motor. The central flange locates the collector.
@@ -267,7 +337,8 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   shell(inlet,'集气腔后固定座',[
     ...rearSkin.filter(p=>p[0]>=438&&p[0]<=base),[base,51],[438,51]
   ],steel)
-  sleeve(inlet,'集气腔定位缘',A,A+2,drive.slotHi+4,70,steel)
+  sleeve(inlet,'集气腔定位缘',A,A+2,drive.slotHi+4,77,steel)
+  fix(inlet,'集气腔座锁紧螺钉',A+2,71,12,3.65,2.85,1)
   shell(inlet,'轴承座尾部整流锥',[
     [A,0],[A,drive.slotLo],...arc([A,drive.slotLo],[A+11,drive.slotLo],[B-10,10],[B-10,0]).slice(1)
   ],dark)
@@ -336,12 +407,17 @@ export async function createFront(url = new URL('./assets/front.glb',document.ba
   sleeve(casing,'进气道前支承缘',base+6,base+8,36,40,steel)
 
   // Front retainer and double-lip outlet union, both outside the air path.
-  const head=new T.CylinderGeometry(2.03,2.28,1.8,6)
-  head.rotateZ(Math.PI/2).translate(base+6.7,76,0)
-  radial(casing,'前支承环紧固件',head,silver,12)
-  const washer=new T.CylinderGeometry(3.25,3.25,.4,24)
-  washer.rotateZ(Math.PI/2).translate(base+7.8,76,0)
-  radial(casing,'支承环垫片',washer,steel,12)
+  fix(casing,'前支承环紧固件',base+8,78,12,4.2,3.3,-1)
+  // The two-piece inlet union follows the original shroud profile exactly.
+  const noseLip=sample(28,cubic([E,38.2],[E-12,38.2],[E-16,36],[E-28,36]))
+  const tipLip=sample(22,cubic([E+27,65.94],[E+27,46],[E+17,38.2],[E,38.2])).reverse()
+  shell(casing,'叶轮进气道压圈',[
+    [noseLip[3][0]+.75,40.5],[E,40.5],...noseLip.slice(0,4)
+  ],silver)
+  shell(casing,'进气道定位凸缘',[
+    [tipLip[2][0]-.7,40.5],[E,40.5],...tipLip.slice(0,3)
+  ],steel)
+  fix(casing,'进气道与支承环连结螺钉',base+11,49,12,3.3,2.45,1)
   const U=dims.exit
   shell(casing,'出口卡箍前缘',[
     outerDry(46/48),outerDry(47/48),[U,18],[U,20.6],[U-2.5,20.6]

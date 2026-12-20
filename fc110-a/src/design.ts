@@ -6,7 +6,7 @@ export const shortFraction=.4462
 // The short mounting flange begins at the motor's rear face (x=438).
 // Enlarge the central sleeve only over the impeller and diffuser.
 export const compressor={eye:base+39,bladeD:132,diffuserD:156,eyeD:70,rootD:30,exit:base+174,seatR:160,sleeveRi:91.6,sleeveRo:94}
-export const drive={vents:12,shaftR:22,slotLo:37,slotHi:61,front:248,rear:411}
+export const drive={vents:12,slotLo:37,slotHi:61,front:248,rear:411}
 const layout=[
  // OD, ID, length, upstream length, inlet rows, active area (cm²), cells, slot height, cold throat
  [362,212.48,139.31,190.19,41,461.4,446,1.76,7.02],

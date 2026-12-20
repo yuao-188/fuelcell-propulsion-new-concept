@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor,wrap} from './design'
+import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor} from './design'
 import {createMixer} from './mixer'
 import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts} from './circuit3d'
@@ -68,10 +68,6 @@ export function tooling(group:T.Group,half:boolean) {
 export function buildModule(i:number,half:boolean){
  const st=stages[i], {group:g,foil,duct,hood}=createMixer(i,half)
  const stack=createStack(i,half)
- // The end band also serves as the step that picks up the next cold stream.
- const {add,trim}=tooling(stack,half)
- const a=st.span,b=st.ro
- add('电堆后缘包覆压环',[[a-10,b],[a-8,b+1],[a-5,b+wrap-.5],[a-4,b+wrap],[a,b+wrap],[a,b]],trim)
  stack.position.x=st.pack
  g.add(stack);g.position.x=st.start
  g.name=st.name+'环形电堆及前置混合器'
@@ -79,13 +75,18 @@ export function buildModule(i:number,half:boolean){
 }
 // Only the flow from the last stack enters this exhaust duct.
 export function tailDuct(half:boolean){
- const g=new T.Group(),{box,steel,trim,deep,seam,rivets}=tooling(g,half)
+ const g=new T.Group(),{add,steel,trim,deep,rivets}=tooling(g,half)
  g.name='末级换热段筒壁'
- g.add(sleeve(tail,heatEnd,exhaustR,exhaustR+6,inletPorts,half,steel,'换热段与液氢接管密封套'))
- for(const x of [tail+1,heatEnd-7]){
-   seam(x,exhaustR+6)
-   rivets(x+3,exhaustR+9.2,36)
- }
+ const r=exhaustR+6
+ g.add(sleeve(tail,heatEnd,exhaustR,r,inletPorts,half,steel,'换热段外筒与进液口'))
+ add('末级压环后座',[[tail,r],[tail+.5,r+1.2],[tail+2,r+2.13],[tail+7,r+2.13],[tail+8,r+1.3],[tail+10,r]],trim)
+ rivets(tail+4.5,r+3.18,36)
+ // Threaded side of the removable nozzle flange. Keep the short inlet
+ // penetration clear and leave the exchanger bore unchanged at the joint.
+ add('换热筒后法兰根部',[[heatEnd-13,r],[heatEnd-9,r+.95],[heatEnd-7,r+.95],
+   [heatEnd-5.5,r+2.1],[heatEnd-5.5,r]],deep)
+ add('换热筒后法兰',[[heatEnd-5.5,r],[heatEnd-5.5,r+3.4],[heatEnd-4.65,r+4.25],
+   [heatEnd-.6,r+4.25],[heatEnd,r+3.65],[heatEnd,r]],trim)
  return g
 }
 // Stations are measured from the first inlet. The axisymmetric air tube and
