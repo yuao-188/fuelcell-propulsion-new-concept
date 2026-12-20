@@ -88,30 +88,54 @@ export function tailDuct(half:boolean){
  }
  return g
 }
+// Stations are measured from the first inlet. The axisymmetric air tube and
+// the return liner have separate tapers. Share them with the flow centreline.
+const taper=(u:number,a:number,b:number)=>{
+ const t=Math.max(0,Math.min(1,(u-a)/(b-a)))
+ return t*t*(3-2*t)
+}
+const shoulder=90, junction=154, bendEnd=40
+const dividerEnd=102, bendRadius=112, lipLength=7, lipThickness=2.5
+const coreOuter=(u:number)=>compressor.sleeveRo+(70-compressor.sleeveRo)*taper(u,shoulder,junction)
+const returnLiner=(u:number)=>bendRadius+(stages[0].ri-2-bendRadius)*taper(u,dividerEnd,junction)
+const bendLip=(u:number)=>compressor.sleeveRo+lipThickness*(1-taper(u,bendEnd,bendEnd+lipLength))
+export const returnMid=(u:number)=>(coreOuter(u)+(bendLip(u)-compressor.sleeveRo)+returnLiner(u))*.5
+
 export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'join'='full'){
  const g=new T.Group(),{add,box,trim,deep,core,wall}=tooling(g,half)
- const start=extent==='heat'?stages[3].x:extent==='exit'?heatEnd:base
+ const withFront=extent!=='heat'&&extent!=='exit'
+ const start=withFront?base+junction:extent==='heat'?stages[3].x:heatEnd
  const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[1].x:fairingX
  const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
  g.add(sleeve(start,stop,67.6,70,cuts,half,core,'反应气管系中心体'))
- if(extent==='heat'||extent==='exit')return g
- const st=stages[0],front=base+40
- // Elliptical outer volute and concentric splitter nose, tangent at the seams.
- const arc=(xc:number,rc:number,a:number,b:number,sign=-1)=>Array.from({length:51},(_,j):Pt=>[xc+sign*a*Math.sin(Math.PI*j/50),rc+b*Math.cos(Math.PI*j/50)])
+ if(!withFront)return g
+ const st=stages[0],front=base+bendEnd
+ const trace=(a:number,b:number,count:number,fn:(u:number)=>number)=>Array.from({length:count+1},(_,i):Pt=>{
+   const u=a+(b-a)*i/count
+   return [base+u,fn(u)]
+ })
+ const outer=trace(shoulder,junction,64,coreOuter)
+ const bore=trace(shoulder,junction,64,u=>compressor.sleeveRi+(67.6-compressor.sleeveRi)*taper(u,shoulder,junction))
+ add('堆前增压段中心管',[[base,compressor.sleeveRo],...outer,...bore.reverse(),[base,compressor.sleeveRi]],core)
+ // The outer elbow and the compressor flange share the 50-section ellipse.
+ // The lower lip tapers onto the barrel without projecting into the bore.
+ const arc=(rc:number,a:number,b:number)=>Array.from({length:51},(_,j):Pt=>[front-a*Math.sin(Math.PI*j/50),rc+b*Math.cos(Math.PI*j/50)])
  const bronze=skin('#ba854b',.61,.32)
- add('一级自回流前弯外壁',[...arc(front,113.75,38,43.75),...arc(front,115,40,compressor.seatR-115).reverse()],bronze)
- add('一级自回流前弯内壁',[...arc(front,118.12,17,13.88),...arc(front,118.12,15,11.88).reverse()],deep)
- const floor=(_x:number)=>st.ri-2
- const bend:Pt[]=[[front,st.ri-2],[st.x,st.ri-2]]
- wall('一级回流隔壁',bend,2,deep)
+ const rc=(compressor.seatR+compressor.sleeveRo)/2,rb=compressor.seatR-rc
+ add('一级自回流前弯外壁',[...arc(rc,40-lipThickness,rb-lipThickness),
+   ...trace(bendEnd,bendEnd+lipLength,10,bendLip).slice(1),...arc(rc,40,rb).reverse()],bronze)
+ add('一级自回流前弯内壁',[...arc(122,17,10),...arc(122,15,8).reverse()],deep)
+ wall('一级回流隔壁',[[front,bendRadius],...trace(dividerEnd,junction,52,returnLiner),[st.x,st.ri-2]],2,deep)
  if(extent==='join')return g
  const feed=ports.filter(p=>p.x>st.x&&p.x<st.end)
  g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级短回流壁',st.slope))
- for(const x of [front+44,st.x-32]){
+ // Machine the two valve seats only on the straight section after the taper.
+ const hinge=st.x-8, roof=st.ri-2
+ for(const x of [base+junction+2,hinge]){
    box('短回流密封环',x,x+4,70,72,trim)
-   add('回流外阀座',[[x,floor(x)-2.24],[x,floor(x)],[x+4,floor(x+4)],[x+4,floor(x+4)-2.24]],trim)
+   box('回流外阀座',x,x+4,roof-2.24,roof,trim)
  }
- add('短回流止回片',[[front+48,102],[front+49,104.24],[front+24,97],[front+23,96]],bronze)
+ add('短回流止回片',[[hinge,roof-2.24],[hinge,roof-.8],[hinge-19,roof-7.2],[hinge-20,roof-8.24]],bronze)
  // The curved inlet to the return duct turns inside the second hot boundary.
  const a=st.end
  const turn=(dr:number)=>Array.from({length:49},(_,j):Pt=>{
@@ -133,6 +157,7 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'exit'|'j
      return [x+(land-x)*t,r+(stage2.ri-st.ri)*u*u*(3-2*u)]
    })
  }
- add('一级至二级中心体过渡壁',[...fairing(0),...fairing(1.6).reverse()],core)
+ const edge=aft.filter(p=>p[1]>st.ri-1.6&&p[1]<st.ri).reverse()
+ add('一级至二级中心体过渡壁',[...fairing(0),...fairing(1.6).reverse(),...edge],core)
  return g
 }

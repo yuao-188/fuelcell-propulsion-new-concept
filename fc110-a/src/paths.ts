@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {State,stages,base,tail,end,palette} from './design'
+import {returnMid} from './assembly'
 import {mixerDims,profile} from './mixer'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
@@ -16,12 +17,17 @@ export function paths(s:State){
  const {cold,hot,mix,exhaust}=palette
  if(s.step!==3){
   const first=stages[0],a=first.end
-  if(s.step!==2)line(hot,[[a-20,128],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],
-    ...samples(10,t=>[a-16-t*(first.span-16),87]),
-    ...samples(15,t=>{
-      const u=first.pack-(.0625+.9375*t)*(first.pack-first.mixed)
-      return [base+u,87]
-    }),[base+50,87],...samples(24,t=>[base+40-27*Math.sin(t*Math.PI),116.1875-29.1875*Math.cos(t*Math.PI)])])
+  if(s.step!==2){
+   const d=mixerDims(0),p=profile(d,d.lead)
+   const low=returnMid(d.lead), high=(p.inner+p.divider)/2
+   line(hot,[[a-20,128],[a,128],[a+11,121],[a+10,102],[a+6,92],[a-4,87],
+    ...samples(10,t=>[a-16-t*(first.span-16),returnMid(first.pack)]),
+    ...samples(48,t=>{
+      const u=lerp(first.pack,d.lead,(1+48*t)/50)
+      return [base+u,returnMid(u)]
+    }),
+    ...samples(32,t=>[base+d.lead-27*Math.sin(t*Math.PI),lerp(low,high,.5-.5*Math.cos(t*Math.PI))])])
+  }
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const prop=(side:number)=>samples(24,t=>{

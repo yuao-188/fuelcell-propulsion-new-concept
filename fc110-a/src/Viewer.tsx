@@ -16,10 +16,10 @@ const preset=(s:State)=>{
  switch(s.mode){
   case 'front':
    if(s.lens==='join')return fit([stages[0].x/2,0,0],stages[0].x+66,466,[-.12,.095,1])
-   if(s.lens==='buffer')return fit([(base+stages[0].x)/2,0,0],240,188,[-.29,.15,1])
-   if(s.lens==='wheel')return fit([compressor.eye+19,0,0],214,s.layers.compressorCase?169:124,[-1.24,.31,1])
+   if(s.lens==='buffer')return fit([(base+stages[0].x)/2,0,0],254,237,[-.29,.15,1])
+   if(s.lens==='wheel')return fit([compressor.eye+(s.layers.compressorCase?49:28),0,0],266,s.layers.compressorCase?240:177,[-1.24,.31,1])
    if(s.lens==='fan')return fit([220,0,0],1510,1590,[1,.25,.68])
-   return fit([424,0,0],1370,1530,[.87,.26,1])
+   return fit([stages[0].x/2,0,0],1370,1530,[.87,.26,1])
   case 'pair':return fit([(base+stages[1].end)/2,0,s.half?-24:0],825,529,[-.29,.19,1])
   case 'single':return s.lens==='split'?fit([x+span/2+3,midR,0],39,24,[-.15,.18,1]):fit([x+span/2,0,0],ro*3.49,ro*2.61,[-.72,.24,1])
   case 'gas':
@@ -114,7 +114,7 @@ export default function Viewer({s}:{s:State}){
     let w=p.width,h=p.height
     if(active.current.pose==='end'){
       const {mode,lens}=active.current
-      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?175:450:mode==='gas'&&lens==='separator'?280:620
+      w=h=mode==='overview'||mode==='front'&&!['wheel','join','buffer'].includes(lens)?1570:mode==='front'?lens==='buffer'||lens==='wheel'?240:450:mode==='gas'&&lens==='separator'?280:620
     }
     const span=Math.max(h,w/aspect)
     camera.far=Math.max(350,p.width*5)
