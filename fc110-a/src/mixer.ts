@@ -177,8 +177,21 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const lip=steps(d.hoodStart-.95,d.hoodStart,14)
   const h=(x:number)=>Math.sqrt(Math.max(0,.95**2-(x-d.hoodStart)**2))
   wall('圆弧进气唇缘',hood,lip,x=>d.inHigh+.95-h(x),x=>d.inHigh+.95+h(x),'#c9d8df','#f0f5f8',n)
+  // The removable annular cover sits on the dry side of the cold wall.
+  // Seat both ends on existing mesh stations, leaving the intake lip open.
+  const front=lead+7,rear=L-7
+  const shoulder=inlet.filter(x=>x>lead&&x<=front)
+  wall('进气外壳前压肩',hood,shoulder,skinR,
+    x=>d.frontRo+1.9-.12*(1-ease((front-x)/1.6)),
+    '#bfd0d9','#e0edf0')
   wall('出口压边',hood,endBand,skinR,
-    (x,w)=>lerp(skinR(x,w)+.17,d.frontRo+clampRise,ease(Math.min(x-(L-7),L-.25-x)/1.25)),
-    '#bfd0d9','#e0edf0',n)
+    (x,w)=>lerp(skinR(x,w)+.17,d.frontRo+clampRise,ease((L-.25-x)/1.25)),
+    '#bfd0d9','#e0edf0')
+  // A straight bore clears the raised diffuser runout. The outer face
+  // tapers from the inlet shoulder onto the stack clamp, with turned edges.
+  const coverXs=fuse(steps(front,rear,24),[front+.45,front+1.2,rear-1.2,rear-.45])
+  const coverTop=(x:number)=>d.frontRo+lerp(1.9,clampRise,ease((x-front)/(rear-front)))
+    -.18*(1-ease(Math.min(x-front,rear-x)/1.2))
+  wall('进气环整流蒙皮',hood,coverXs,()=>d.frontRo+.45,coverTop,'#a9bbc5','#ecf3f6')
   return {group,foil,duct,hood}
 }
