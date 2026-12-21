@@ -2,7 +2,7 @@ import * as T from 'three'
 import {State,stages,base,tail,end,palette,serviceR} from './design'
 import {slotField} from './plateFields'
 import {returnMid} from './assembly'
-import {dividerAt,mixerDims,moveTip,profile} from './mixer'
+import {dividerAt,foilEdge,mixerDims,moveTip,profile} from './mixer'
 import {motion,seam} from './linkage'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
@@ -58,7 +58,8 @@ function bypassRuns(openings:State['openings'],onward:ReturnType<typeof passage>
    // Pass between adjacent rods, above the moving synchronising ring.
    // Drop to the common annulus downstream of the ring's rear shoulder.
    const {ring}=motion(d.inMid,value)
-   const out=bezier(exit,[ring.x+4,y],[ring.x+8,r],[ring.x+29,r])
+   const shoulder=ring.x+5.78
+   const out=bezier(exit,[shoulder,y],[shoulder+6,r],[shoulder+26,r])
    branches.push([...entry,...out].map(([x,y])=>[d.start+x,y]))
  }
  if(!branches.length)return branches
@@ -104,12 +105,14 @@ export function paths(s:State){
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const opening=i>=2?s.openings[i-2]:0
-    // Follow the divider at the actual axial station. The upstream hinge
-    // stays fixed while the moving vane feeds a continuous lobed section.
-    const count=i>=2?36:24,track:Pt[]=[],upstream:Pt[]=[]
+    // The vane and the lobes rotate together. End both incoming streams
+    // at the current trailing edge and blend only in the clear region aft.
+    const edge=d.variable?foilEdge(d,opening):{x:d.throat,r:d.split}
+    const length=edge.x-d.lead
+    const count=d.variable?36:24,track:Pt[]=[],upstream:Pt[]=[]
     for(let j=0;j<=count;j++){
-      const u=d.lead+d.foilLength*j/count,p=profile(d,u)
-      const divider=i>=2?dividerAt(d,u,opening):p.divider
+      const u=j===count?edge.x:d.lead+length*j/count,p=profile(d,u)
+      const divider=j===count?edge.r:d.variable?dividerAt(d,u,opening):p.divider
       track.push([d.start+u,lerp(divider,p.outer,.5)])
       upstream.push([d.start+u,lerp(p.inner,divider,.5)])
     }
@@ -120,7 +123,7 @@ export function paths(s:State){
     if(opening){
       const drop=profile(d,seam).inner-moveTip(i,opening).r
       for(const point of upstream){
-        const t=(point[0]-x)/d.foilLength
+        const t=(point[0]-x)/length
         point[1]-=drop*.65*Math.sin(Math.PI*t)**2
       }
     }
@@ -129,7 +132,7 @@ export function paths(s:State){
     const last=local&&i===1
     const exit=profile(d,d.mixed),centre=(exit.inner+exit.outer)/2
     for(const y of [track.at(-1)![1],upstream.at(-1)![1]])
-      line(mix,samples(14,t=>[x+d.foilLength+t*d.initialMix,lerp(y,centre,t*t*(3-2*t))]),true)
+      line(mix,samples(14,t=>[d.start+lerp(edge.x,d.mixed,t),lerp(y,centre,t*t*(3-2*t))]),true)
     for(const channel of !i&&s.step!==2?[returned,onward[i]]:[onward[i]]){
       const {points,fraction}=channel
       const path=samples(40,t=>{

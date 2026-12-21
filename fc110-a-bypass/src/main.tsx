@@ -2,8 +2,8 @@ import {useEffect,useState,ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Aperture,Box,RefreshCw,Wind,Layers,Cylinder,Waypoints,RotateCcw,SlidersHorizontal,Maximize,Minimize,Pause,Play,Move3d,Network,Fan,ScanLine,Ruler,X} from 'lucide-react'
 import Viewer from './Viewer'
-import {vaneEnd,rearX,motion} from './linkage'
-import {mixerDims} from './mixer'
+import {vaneEnd,motion} from './linkage'
+import {mixerDims,edgeAreas} from './mixer'
 import Flow from './Flow'
 import Circuit from './Circuit'
 import {lineColors,lineNames} from './circuit3d'
@@ -62,8 +62,9 @@ function Dimensions({close}:{close:()=>void}){
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
  <p>模型在堆长中点布置分流脊。每条入口流道分为两条等宽出口流道，孔宽由方案 C 的有效流通面积、片数和中径孔高折算。</p>
  <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口，外侧热气进入二级波瓣引射器。</p>
- <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的隔板全长 {stages[1].foilLength} mm。蓝板前端固定在上一级堆面，后端的铰点初始距堆面 {vaneEnd} mm。伸缩搭接片连接蓝板后端与距堆面 {rearX} mm 的波瓣前座。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
- <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板右端向轴心收拢。中心套筒外径 120 mm，壁厚 2.4 mm。下板根部与套筒之间的单边净高为 5.5 mm。旁通气沿套筒外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
+ <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的隔板全长 {stages[1].foilLength} mm。蓝板与红色波瓣刚性连接，共用堆面上的前铰轴。初始位置下，蓝板与波瓣的轴向长度分别为 {vaneEnd} mm 和 {stages[2].throat-vaneEnd} mm。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
+ <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。中心套筒外径 120 mm，壁厚 2.4 mm。下板根部与套筒之间的单边净高为 5.5 mm。旁通气沿套筒外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
+ <h3>尾缘开口面积</h3><p>在波瓣尾缘的各个周向位置，分别取外壁至尾缘、尾缘至内壁的开口，投影到垂直于发动机轴线的平面后累加。显示值为几何毛面积，未扣除零件的局部遮挡。开度表示机构行程，实际流量还取决于压差与流阻。</p>
  <h3>前后端组件</h3><p>风扇 Φ{fanD}，空气经电机两端的通风窗进入一级堆前的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
  </article></div>
 }
@@ -91,8 +92,9 @@ function App(){
    patch({...start,openings:s.openings,sync:s.sync,lens:a,idx,speed:s.speed,half:cut,traces:rec?a!=='split':start.traces,pose:a==='connections'||a==='join'||rec?'side':'iso',
      services:lineNames.map((_,i)=>a!=='web'||i===2||i===4),layers:{...start.layers,...detailVisibility(a),cells:gas?a==='connections':true,motor:a!=='wheel',compressorCase:a!=='wheel',nacelle:a!=='fan'}})
  }
- const actuated=ej&&idx>=2&&lens!=='lobes'
+ const actuated=ej&&idx>=2
  const position=actuated?motion(mixerDims(idx).inMid,s.openings[idx-2]):null
+ const areas=actuated?edgeAreas(mixerDims(idx),s.openings[idx-2]):null
  const zero=actuated?motion(mixerDims(idx).inMid,0):null
  useEffect(()=>{animate(false)},[idx,m,lens,s.sync])
  useEffect(()=>{
@@ -109,7 +111,7 @@ function App(){
    timer=requestAnimationFrame(tick)
    return ()=>cancelAnimationFrame(timer)
  },[demo,actuated,m,idx,s.sync,lens])
- const bypass=(home&&!projected||flow||ej&&idx>=2&&lens!=='lobes')&&<section className="block bypass">
+ const bypass=(home&&!projected||flow||actuated)&&<section className="block bypass">
    <div className="link-title"><h3>旁通开度</h3><label><input type="checkbox" checked={s.sync} onChange={e=>{
      const sync=e.target.checked,value=s.openings[ej?idx-2:lastBay]
      patch({sync,openings:sync?[value,value]:s.openings})
@@ -124,14 +126,16 @@ function App(){
        }}/>
    </div>)}
    <div className="ends"><span>正常掺混</span><span>最大旁通</span></div>
-   {ej&&<div className="vanes"><span>前段 · 可动矢量板</span><span>后段 · 固定波瓣</span></div>}
-   {position&&zero?<div className="drive-panel">
+   {ej&&<div className="vanes"><span>前段 · 可动矢量板</span><span>后段 · 联动波瓣</span></div>}
+   {position&&zero&&areas?<div className="drive-panel">
      <div className="drive-actions">
        <button onClick={()=>animate(!demo)} aria-pressed={demo}>{demo?<Pause size={15}/>:<Play size={15}/>}{demo?'暂停联动':'演示联动'}</button>
        <button onClick={()=>look(lens==='drive'?'sector':'drive')}><ScanLine size={16}/>{lens==='drive'?'联动全貌':'驱动近景'}</button>
      </div>
-     <Facts rows={[[ '推杆回缩',(position.ring.x-zero.ring.x).toFixed(2)+' mm'],['蓝板右端内收',(zero.tip.r-position.tip.r).toFixed(2)+' mm']]}/>
-     <p>{lens==='drive'?'三支电动推杆带动同步环。这里显示其中一支和连接下板的短连杆。':'蓝板左端固定在堆面，长连杆带动右端内收。'}开度表示机构行程。</p>
+     <Facts rows={lens==='drive'?[['推杆回缩',(position.ring.x-zero.ring.x).toFixed(2)+' mm'],['蓝板右端内收',(zero.tip.r-position.tip.r).toFixed(2)+' mm'],['波瓣尾缘内收',areas.drop.toFixed(2)+' mm']]:[
+      ['波瓣尾缘内收',areas.drop.toFixed(2)+' mm'],['热侧开口投影面积',areas.hot.toFixed(1)+' cm²'],['冷侧开口投影面积',areas.cold.toFixed(1)+' cm²']
+     ]}/>
+     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板与波瓣共用左端铰轴，一起向内收。开度表示机构行程。'}</p>
    </div>:<p>开度表示机构行程。最大旁通时仍保留掺混通道。</p>}
  </section>
  const toggle=(k:keyof Parts)=>patch({layers:{...l,[k]:!l[k]}})
@@ -141,7 +145,7 @@ function App(){
  const play=<div className="flex"><button className="play" onClick={()=>patch({playing:!s.playing})}>{s.playing?<Pause size={15}/>:<Play size={15}/>}{s.playing?'暂停':'播放'}</button><Seq aria="播放速度" values={['0.5×','1×','2×']} chosen={[.5,1,2].indexOf(s.speed)} on={n=>patch({speed:[.5,1,2][n]})}/></div>
  const service=(each:number[])=> <div className="services">{each.map(i=><div key={i} style={{'--line':lineColors[i]} as React.CSSProperties}><label><input type="checkbox" checked={s.services[i]} onChange={()=>patch({services:s.services.map((v,j)=>i===j?!v:v)})}/><i/>{lineNames[i]}</label><button onClick={()=>patch({services:s.services.map((_,j)=>each.filter(k=>s.services[k]).length===1&&s.services[i]||j===i)})}>{s.services[i]&&each.filter(k=>s.services[k]).length===1?'还原':'单独'}</button></div>)}</div>
  function packToggle(k:keyof PackLayers,i:number){patch({packs:s.packs.map((p,j)=>i===j?{...p,[k]:!p[k]}:p)})}
- const sizeInfo=single?[['中面外径 / 内径',(2*d.nominalRo).toFixed(2)+' / '+(2*d.nominalRi).toFixed(2)+' mm'],['入口外径 / 内径',(2*d.frontRo).toFixed(2)+' / '+(2*d.frontRi).toFixed(2)+' mm'],['出口外径 / 内径',(2*d.ro).toFixed(2)+' / '+(2*d.ri).toFixed(2)+' mm'],['半锥角',coneAngle+'°'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],...(idx>=2?[['蓝板后铰点初始位置',vaneEnd+' mm'],['波瓣前座位置',rearX+' mm'],['初混段',d.initialMix+' mm']]:[['波瓣段 / 初混段',d.foilLength+' / '+d.initialMix+' mm']]),[idx?'取气台阶净高':'进气环隙',(idx?d.netStep:d.frontRo-compressor.seatR).toFixed(2)+' mm'],...(idx?[['冷气罩前伸',d.hoodLead+' mm']]:[]),['连续扩压段',d.diffuser.toFixed(2)+' mm'],...(d.outletLand?[['扩压末端距堆面',d.outletLand+' mm']]:[])]:lens==='join'?[['风扇直径',fanD+' mm'],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['电堆半锥角',coneAngle+'°'],['最大电堆外径',largestStackD.toFixed(2)+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
+ const sizeInfo=single?[['中面外径 / 内径',(2*d.nominalRo).toFixed(2)+' / '+(2*d.nominalRi).toFixed(2)+' mm'],['入口外径 / 内径',(2*d.frontRo).toFixed(2)+' / '+(2*d.frontRi).toFixed(2)+' mm'],['出口外径 / 内径',(2*d.ro).toFixed(2)+' / '+(2*d.ri).toFixed(2)+' mm'],['半锥角',coneAngle+'°'],['径向宽度',(d.ro-d.ri).toFixed(2)+' mm'],['轴向堆长',d.span.toFixed(2)+' mm'],['单片入口 / 出口',d.holes+' / '+d.outletHoles],['入口宽 / 出口宽',d.width.toFixed(3)+' / '+(d.width/2).toFixed(3)+' mm'],['中径孔高',d.height.toFixed(2)+' mm']]:ej?[['波瓣数','24'],['峰谷差','16 mm'],...(idx>=2?[['蓝板 / 波瓣初始轴长',vaneEnd+' / '+(d.throat-vaneEnd)+' mm'],['初混段',d.initialMix+' mm']]:[['波瓣段 / 初混段',d.foilLength+' / '+d.initialMix+' mm']]),[idx?'取气台阶净高':'进气环隙',(idx?d.netStep:d.frontRo-compressor.seatR).toFixed(2)+' mm'],...(idx?[['冷气罩前伸',d.hoodLead+' mm']]:[]),['连续扩压段',d.diffuser.toFixed(2)+' mm'],...(d.outletLand?[['扩压末端距堆面',d.outletLand+' mm']]:[])]:lens==='join'?[['风扇直径',fanD+' mm'],['叶轮进口位置','缓冲段内 '+(compressor.eye-base)+' mm'],['叶轮外径',compressor.bladeD+' mm'],['阴极进气管外径','36 mm']]:lens==='buffer'?[['叶轮进口直径',compressor.eyeD+' mm'],['叶轮外径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['增压段管内径',2*compressor.sleeveRi+' mm'],['阴极进气管外径','36 mm']]:front?[['风扇直径',fanD+' mm'],['叶轮直径',compressor.bladeD+' mm'],['扩压器直径',compressor.diffuserD+' mm'],['主叶片 / 分流叶片','12 / 12']]:heat?[['换热段长度','100 mm'],['固定收敛段','115 mm'],['尾段总长','215 mm']]:[['风扇直径',fanD+' mm'],['内外涵分隔直径',splitD+' mm'],['电堆半锥角',coneAngle+'°'],['最大电堆外径',largestStackD.toFixed(2)+' mm'],['电堆合计长度',stackLength.toFixed(2)+' mm'],['冷却段长度',coolingLength.toFixed(2)+' mm'],['整机长度',end.toFixed(2)+' mm']]
 
  return <div className={'app'+(large?' cinema':'')}>
   <header><div className="brand"><Aperture size={27}/></div><h1>氢能燃料电池发动机</h1><span className="mark">FC110 · 可变掺混</span>

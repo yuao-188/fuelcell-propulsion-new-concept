@@ -1,4 +1,4 @@
-import {installLinkage,motion,swing,hingeX,seam,lowerR,vaneEnd,upperX,rearX} from './linkage'
+import {installLinkage,motion,swing,hingeX,seam,lowerR,vaneEnd,upperX,installFoil} from './linkage'
 import {createSplitter} from './splitter'
 import * as THREE from 'three'
 import {serviceR,serviceWall,stages,clampRise,wrap,compressor,splitter} from './design'
@@ -55,22 +55,41 @@ export function profile(d:Dimensions,x:number,w=0){
  return {inner,outer,divider:(inner+outer)/2}
 }
 const blue=(mid:number,x:number)=>mid-4*ease((x-upperX)/(vaneEnd-upperX))
-// Trace the actual meridian through the two fixed bearings and the sliding
-// tongue between the moving blue tip and the stationary red lobes.
-export function dividerAt(d:Dimensions,x:number,opening:number,w=0){
+function dividerRest(d:Dimensions,x:number,w=0){
  const mid=d.inMid
- if(x<=upperX)return mid
- if(x>=rearX)return lerp(mid-11,d.split+8*w,ease((x-rearX-1.99)/(d.throat-rearX-1.99)))
- if(!opening)return x<vaneEnd?blue(mid,x):lerp(mid-4,mid-11,(x-vaneEnd)/(rearX-vaneEnd))
- const {U,b,tip,rear}=motion(mid,opening)
- if(x>=tip.x)return lerp(tip.r,rear.r,(x-tip.x)/(rear.x-tip.x))
- let left=U.x,right=vaneEnd
- for(let k=0;k<18;k++){
+ return x<=vaneEnd?blue(mid,x):
+    lerp(mid-4,d.split+8*w,ease((x-vaneEnd)/(d.throat-vaneEnd)))
+}
+// A shared angular displacement moves every meridional section, including
+// the 24 peaks and valleys. The downstream edge has no fixed support.
+export function foilEdge(d:Dimensions,opening:number,w=0){
+ const {U,b}=motion(d.inMid,opening)
+ return swing(d.throat,d.split+8*w,U,b)
+}
+export function dividerAt(d:Dimensions,x:number,opening:number,w=0){
+ if(!d.variable||!opening)return dividerRest(d,x,w)
+ if(x<=upperX)return d.inMid
+ const {U,b}=motion(d.inMid,opening)
+ let left=U.x,right=d.throat
+ for(let k=0;k<20;k++){
    const u=(left+right)/2
-   if(swing(u,blue(mid,u),U,b).x<x)left=u
+   if(swing(u,dividerRest(d,u,w),U,b).x<x)left=u
    else right=u
  }
- return swing(left,blue(mid,left),U,b).r
+ return swing(left,dividerRest(d,left,w),U,b).r
+}
+// Approximate the orthogonal projection of each open annular strip at
+// its own trailing-edge station. Values in cm², before hardware blockage.
+export function edgeAreas(d:Dimensions,opening:number){
+ const n=96,{U,b}=motion(d.inMid,opening)
+ let cold=0,hot=0
+ for(let j=0;j<n;j++){
+   const p=swing(d.throat,d.split+8*Math.sin(2*PI*j/n),U,b)
+   const {inner,outer}=profile(d,p.x)
+   cold+=outer*outer-p.r*p.r
+   hot+=p.r*p.r-inner*inner
+ }
+ return {cold:cold*PI/(100*n),hot:hot*PI/(100*n),drop:d.split-foilEdge(d,opening).r}
 }
 export function moveTip(i:number,opening:number){
  const d=mixerDims(i),m=motion(d.inMid,opening)
@@ -195,20 +214,13 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
     add(name,skins,m,parent);add(name+'剖口',edges,metal(trim,.41,.33),parent)
   }
   const g=(x:number)=>lerp(d.splitterHalf,.39,ease((x-lead)/d.foilLength))*ease((throat-x)/3)
-  if(i>=2){
-    const xh=rearX, yh=d.inMid-11
-    const axle=Array.from({length:41},(_,j)=>xh-1.99*Math.cos(PI*j/40))
-    const depth=(x:number)=>Math.sqrt(Math.max(0,1.99**2-(x-xh)**2))
-    wall('伸缩搭接片后铰座',foil,axle,x=>yh-depth(x),x=>yh+depth(x),'#597283','#d0dce5')
-    // The fixed rear foil has a concave seat on the outside of the pin.
-    const aft=xh+1.99, seat=g(aft), theta=Math.asin(seat/1.99)
-    const lands=Array.from({length:13},(_,j)=>xh+1.99*Math.cos(theta*(1-j/12)))
-    for(const dir of [-1,1]){
-      const surface=()=>yh+dir*seat, bearing=(x:number)=>yh+dir*depth(x)
-      wall('波瓣前缘弧形轴瓦',foil,lands,dir>0?bearing:surface,dir>0?surface:bearing,'#b85d45','#efa57c')
+  if(d.variable){
+    if(part==='lobes'){
+      const update=installFoil(foil,3,d.inMid,d.throat,(x,w)=>dividerRest(d,x,w))
+      foil.rotation.x=PI/8
+      group.userData.setOpening=(v:number)=>update(motion(d.inMid,v).b)
+      group.userData.setOpening(0)
     }
-    const rear=fuse(steps(aft,throat,30),inlet.filter(x=>x>aft))
-    wall('冷热隔板 · 24 瓣',foil,rear,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#c14a2d','#ff8b67',n,true)
   }else wall('冷热隔板 · 24 瓣',foil,inlet,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#ca9253','#ffd698',n,true)
   if(part==='lobes')return {group,foil,duct,hood}
   if(d.collector)duct.add(createSplitter(half,part==='sector'))
@@ -237,7 +249,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
     }
     const trailing=[seam,...hotXs.filter(x=>x>seam)]
     wall('热侧固定后壁',duct,fuse(trailing,steps(seam,seam+3,8)),(x,w)=>inner(x,w)-2*Math.min(1,(x-seam)/3)+.8*land(x),inner,'#456679','#90b1c0')
-    installLinkage(group,foil,duct,d.inMid,x=>inner(x,0),x=>blue(d.inMid,x),half,part==='sector')
+    installLinkage(group,foil,duct,d.inMid,d.throat,x=>inner(x,0),(x,w)=>dividerRest(d,x,w),half,part==='sector')
     if(part==='sector'){
       wall('中心套筒剖面',duct,[i===2?-7.2:0,L],()=>serviceR-serviceWall,()=>serviceR,'#657f93','#bfd5e4')
       if(i===2)wall('旁通前封环',duct,[-7.2,-2.2],()=>serviceR,x=>stages[1].ri-d.slope*x,'#657f93','#b8c5d2')

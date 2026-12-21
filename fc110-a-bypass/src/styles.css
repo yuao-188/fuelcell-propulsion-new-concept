@@ -125,3 +125,5 @@ nav a{font-size:clamp(14px,1.04vw,18px);gap:7px}
 .drive-panel dl>div+div{margin-top:3px}
 .drive-panel dd{font-variant-numeric:tabular-nums}
 @media(max-width:650px){.drive-actions{margin:7px 0}.drive-panel dl{display:flex;justify-content:space-between;gap:7px}.drive-panel dl>div{gap:5px;font-size:12px}.drive-panel dl>div+div{margin:0}}
+
+@media(max-width:650px){.drive-panel dl{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:1px}.drive-panel dl>div:first-child{grid-column:1/-1;justify-content:flex-start;gap:10px}.drive-panel dl>div{flex-wrap:wrap;font-size:12px}.drive-panel dt,.drive-panel dd{white-space:nowrap}}

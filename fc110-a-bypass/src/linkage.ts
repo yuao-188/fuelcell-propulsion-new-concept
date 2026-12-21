@@ -4,7 +4,7 @@ import {installDrive} from './actuator'
 // In each meridian the two pilot levers and tie rod form a four-bar.
 // Angles are measured about the local tangent. Positions here are in mm.
 type Point={x:number,r:number}
-export const hingeX=3.6, lowerR=67.6, seam=38, upperX=2.1, vaneEnd=26, rearX=39, tipRadius=1.76
+export const hingeX=3.6, lowerR=67.6, seam=38, upperX=2.1, vaneEnd=26
 const pitch=Math.PI/12, travel=21*Math.PI/180
 const armL={x:16,r:14},armU={x:18,r:-9.5}
 function spin(p:Point,a:number,h:Point){
@@ -21,12 +21,12 @@ export function motion(mid:number,opening:number){
  const beta=Math.acos(Math.max(-1,Math.min(1,(arm*arm+d*d-len*len)/(2*d*arm))))
  const b=opening<=0?0:Math.atan2(dy,dx)+beta-Math.atan2(armU.r,armU.x)
  const upper=spin(armU,b,U)
- const tip=swing(vaneEnd,mid-4,U,b),rear={x:rearX,r:mid-11}
+ const tip=swing(vaneEnd,mid-4,U,b)
  // The servo drives an axial unison ring. Its links to the hot-side
  // rockers are pinned at both ends and always 21 mm between centres.
  const pickup=spin({x:26,r:12.2},a,L)
  const ring={x:pickup.x+Math.sqrt(21**2-(pickup.r-69.5)**2),r:69.5}
- return {L,U,a,b,lower,upper,len,tip,rear,pickup,ring}
+ return {L,U,a,b,lower,upper,len,tip,pickup,ring}
 }
 export function swing(x:number,r:number,center:Point,angle:number){
  return spin({x:x-center.x,r:r-center.r},angle,center)
@@ -94,9 +94,8 @@ function tieRod(length:number){
 // The leaf has a constant meridional section. The thin sliding side lands
 // follow the local circumference as the tips move to a smaller radius.
 function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
-              pivot:Point,length:number,section:(x:number)=>[number,number]){
- const segments=28, n=16, pos:number[]=[],colors:number[]=[],idx:number[]=[]
- const doublePin=length===vaneEnd
+              pivot:Point,length:number,section:(x:number,w:number)=>[number,number],band:'blue'|'red'|'lower'='lower'){
+ const segments=band==='red'?44:28,n=band==='lower'?16:40, pos:number[]=[],colors:number[]=[],idx:number[]=[]
  const verts:{x:number,r:number,c:number,s:number}[]=[]
  function surface(rows:number,cols:number,f:(u:number,v:number)=>[number,number,number],color:string,flip:boolean){
    const k=verts.length,clr=new T.Color(color)
@@ -114,30 +113,23 @@ function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
  const at=(u:number,v:number,w:number):[number,number,number]=>{
    // Trim the root to its journal. Reuse the same circular contact at
    // every angle instead of embedding a square end in the hinge.
+   const wave=Math.sin(2*Math.PI*v)
    let low=pivot.x,high=pivot.x+1.99
-   for(let i=0;i<16;i++){
+   if(band==='red')high=vaneEnd
+   else for(let i=0;i<16;i++){
      const x=(low+high)/2
-     const [lo,hi]=section(x)
+     const [lo,hi]=section(x,wave)
      if(Math.hypot(x-pivot.x,lo+(hi-lo)*w-pivot.r)<1.99)low=x
      else high=x
    }
-   let end=length
-   if(doublePin){
-     let l=length-tipRadius,r=length
-     for(let i=0;i<16;i++){
-       const x=(l+r)/2,[lo,hi]=section(x)
-       if(Math.hypot(x-length,lo+(hi-lo)*w-(pivot.r-4))<tipRadius)r=x
-       else l=x
-     }
-     end=l
-   }
-   const x=high+(end-high)*u,[ri,ro]=section(x)
+   const x=high+(length-high)*u,[ri,ro]=section(x,wave)
    return [x,ri+(ro-ri)*w,(v-.5)*pitch]
  }
  for(const k of [0,1]){
    surface(segments,n,(u,v)=>at(u,v,k),base,!k)
    surface(segments,1,(u,v)=>at(u,k,v),edge,!!k)
-   surface(k&&!doublePin?1:16,n,(u,v)=>at(k,v,u),edge,!!k)
+   // The colour boundary is a shared section, with no wall between bands.
+   if(band==='lower'||band==='blue'&&!k)surface(k?1:16,n,(u,v)=>at(k,v,u),edge,!!k)
  }
  const g=new T.BufferGeometry(),points=new T.Float32BufferAttribute(pos,3)
  g.setAttribute('position',points);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx)
@@ -162,67 +154,29 @@ function instances(geo:T.BufferGeometry,name:string,parent:T.Group,count:number,
 }
 
 
-// A short telescopic lap takes up the changing distance to the fixed lobe.
-// The male leaf and the two cheeks are independent rigid sections.
-function lapJoint(foil:T.Group,count:number){
- const xyz:number[]=[],rgb:number[]=[],idx:number[]=[]
- const data:{u:number,v:number,c:number,s:number,mode:number}[]=[]
- type XY=[number,number]
- const n=16
- function panel(path:XY[],color:string,edge:string,mode:number){
-   const pts=path.map(p=>new T.Vector2(...p)),tri=T.ShapeUtils.triangulateShape(pts,[])
-   function point([u,v]:XY,j:number,paint:T.Color){
-     const theta=pitch*(j/n-.5)
-     xyz.push(0,0,0);rgb.push(paint.r,paint.g,paint.b)
-     data.push({u,v,c:Math.cos(theta),s:Math.sin(theta),mode})
-   }
-   const base=new T.Color(color),cut=new T.Color(edge)
-   for(let k=0;k<path.length;k++){
-     for(let j=0;j<=n;j++){
-       const p=data.length
-       point(path[k],j,base);point(path[(k+1)%path.length],j,base)
-       if(j)idx.push(p-2,p-1,p+1,p-2,p+1,p)
-     }
-   }
-   for(const j of [0,n]){
-     const p=data.length
-     for(const v of path)point(v,j,cut)
-     for(const [a,b,c] of tri)idx.push(p+a,p+(j?b:c),p+(j?c:b))
-   }
+// The coloured regions share one physical pivot and a matching section
+// at x=vaneEnd. Revolving the same profile in each sector prevents any
+// clearance jump between the blue plate and the lobe during actuation.
+export function installFoil(foil:T.Group,count:number,mid:number,throat:number,guide:(x:number,w:number)=>number){
+ const U={x:upperX,r:mid}
+ const section=(x:number,w:number):[number,number]=>{
+    const y=guide(x,w)
+    const u=Math.max(0,Math.min(1,(throat-x)/3))
+    const skin=x<vaneEnd?1.65-.45*x/vaneEnd:(1.2-.81*(x-vaneEnd)/(throat-vaneEnd))*u*u*(3-2*u)
+    return [y-skin,y+skin]
  }
- const arc=(rad:number,h:number,sgn:number):XY[]=>Array.from({length:17},(_,k)=>{
-   const y=h*(1-k/8)
-   return [sgn*Math.sqrt(rad*rad-y*y),y]
- })
- panel(Array.from({length:40},(_,i)=>[tipRadius*Math.cos(i*Math.PI/20),tipRadius*Math.sin(i*Math.PI/20)] as XY),'#698494','#d4e5e8',0)
- panel([...arc(tipRadius,1.01,1),[3,-1.01],[3.4,-.5],[9.65,-.5],[9.65,.5],[3.4,.5],[3,1.01]],'#6eafd2','#b5e4fa',1)
- panel([...arc(1.99,1.13,-1),[-9.8,-1.13],[-9.8,-.53],[-3.2,-.53],[-3.2,.53],[-9.8,.53],[-9.8,1.13]],'#ab4b32','#eb8966',2)
- const geo=new T.BufferGeometry(),points=new T.Float32BufferAttribute(xyz,3)
- geo.setAttribute('position',points);geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx)
- const mesh=instances(geo,'矢量板右端活动铰与波瓣滑动搭接片',foil,count,.56,.29)
- for(let j=0;j<count;j++)mesh.setMatrixAt(j,new T.Matrix4().makeRotationX(-pitch*(j+.5)))
- return ({tip,rear}:ReturnType<typeof motion>)=>{
-   const a=Math.atan2(rear.r-tip.r,rear.x-tip.x),c=Math.cos(a),s=Math.sin(a)
-   data.forEach(({u,v,mode,c:cy,s:sy},i)=>{
-     const origin=mode===2?rear:tip
-     const x=origin.x+(mode?c*u-s*v:u),r=origin.r+(mode?s*u+c*v:v)
-     points.setXYZ(i,x,r*cy,r*sy)
-   })
-   points.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()
- }
+ const blue=leaf(foil,count,'热侧矢量板 · 左端固定铰','#187fc1','#68c5f9',U,vaneEnd,section,'blue')
+ const lobes=leaf(foil,count,'冷热隔板 · 24 瓣联动尾缘','#c14a2d','#ff8b67',U,throat,section,'red')
+ return (angle:number)=>{blue(angle);lobes(angle)}
 }
 
-export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:number,
-   inner:(x:number)=>number,guide:(x:number)=>number,half:boolean,sector:boolean){
+export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:number,throat:number,
+   inner:(x:number)=>number,guide:(x:number,w:number)=>number,half:boolean,sector:boolean){
  const count=sector?1:half?12:24
  const {L,U,len}=motion(mid,0)
  const bottom=leaf(duct,count,'分段旁通板 · 后缘开启','#3b8892','#b3e5dd',L,seam,
    x=>[inner(x)-2*Math.min(1,(seam-x)/3),inner(x)])
- const top=leaf(foil,count,'热侧矢量板 · 波瓣前段','#187fc1','#68c5f9',U,vaneEnd,x=>{
-   const y=guide(x),skin=1.65-.45*x/vaneEnd
-   return [y-skin,y+skin]
- })
- const joint=lapJoint(foil,count)
+ const top=installFoil(foil,count,mid,throat,guide)
  const drive=installDrive(duct,count,inner)
  const lower=instances(lever(false),'下板铰轴与双耳座',duct,count)
  const upper=instances(lever(true),'矢量板铰轴与双耳座',foil,count)
@@ -238,7 +192,7 @@ export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:numbe
    if(v===previous)return
    const pose=motion(mid,v)
    const {a,b,lower:p,upper:q}=pose
-   joint(pose);drive(pose)
+   drive(pose)
    top(b);bottom(a);place(lower,L,a);place(upper,U,b)
    place(link,p,Math.atan2(p.x-q.x,q.r-p.r))
    previous=v
