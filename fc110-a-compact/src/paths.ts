@@ -61,8 +61,8 @@ export function paths(s:State){
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const prop=(side:number)=>samples(24,t=>{
-     const p=profile(d,d.lead+t*45)
-     return [x+t*45,side?lerp(p.inner,p.divider,.5):lerp(p.divider,p.outer,.5)]
+     const p=profile(d,d.lead+t*d.foilLength)
+     return [x+t*d.foilLength,side?lerp(p.inner,p.divider,.5):lerp(p.divider,p.outer,.5)]
     })
     const track=prop(0)
     const inlet=track[0][1]
@@ -75,7 +75,7 @@ export function paths(s:State){
     const last=local&&i===1
     const exit=profile(d,d.mixed),centre=(exit.inner+exit.outer)/2
     for(const y of [(d.hi+d.split)/2,(d.lo+d.split)/2])
-      line(mix,[[x+45,y],[x+50,lerp(y,centre,.15)],[x+60,lerp(y,centre,.85)],[x+65,centre]])
+      line(mix,samples(14,t=>[x+d.foilLength+t*d.initialMix,lerp(y,centre,t*t*(3-2*t))]),true)
     for(const channel of !i&&s.step!==2?[returned,onward[i]]:[onward[i]]){
       const {points,fraction}=channel
       const path=samples(40,t=>{

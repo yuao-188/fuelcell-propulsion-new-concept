@@ -168,6 +168,6 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'join'='f
    box('回流外阀座',x,x+4,roof-2.24,roof,trim)
  }
  add('短回流止回片',[[hinge,roof-2.24],[hinge,roof-.8],[hinge-19,roof-7.2],[hinge-20,roof-8.24]],bronze)
- // The moving ring and its sealed return bend belong to the second inlet.
+ // The fixed lip and its sealed return bend belong to the second inlet.
  return g
 }

@@ -3,9 +3,8 @@
 export const fanD=1200, base=444, splitD=500, wrap=4
 export const labels=['一级','二级','三级','四级']
 export const shortFraction=.4462
-// Splitter motion measured downstream from the first stack outlet.
-export const splitter={gap:10,travel:10,turnDepth:35,seat:36,barrelR:66.5,noseR:136.8,skinR:139}
-export const noseOffset=(stroke:number)=>splitter.gap+Math.min(splitter.travel,Math.max(0,stroke))
+// Fixed annular splitter, measured from the first stack outlet.
+export const splitter={gap:10,turnDepth:35,seat:36,barrelR:66.5,noseR:136.8,skinR:139}
 // The short mounting flange begins at the motor's rear face (x=438).
 // Enlarge the central sleeve only over the impeller and diffuser.
 export const compressor={eye:base+39,bladeD:132,diffuserD:156,eyeD:70,rootD:30,exit:base+174,seatR:160,sleeveRi:91.6,sleeveRo:94}
@@ -39,12 +38,16 @@ export const stages=layout.map(([,,span,pack,holes,area,n,height,slot],i)=>{
  const radialAt=(u:number,f:number)=>innerAt(u)+(ro-ri)*f
  const frontRi=innerAt(0),frontRo=outerAt(0)
  const step=i?frontRo-sections[i-1].ro:0,netStep=i?step-wrap:0
- const lead=i?0:40, diffuser=[85.19,82.98,84.24,92.90][i]
+ // The three interstage foils share a longer trailing edge. Close the
+ // diffuser before the next plate, keeping all stack stations fixed.
+ const lead=i?0:40, foilLength=i?60:45, initialMix=i?10:20
+ const throat=lead+foilLength, mixed=throat+initialMix
+ const outletLand=i?22:0, diffuser=pack-outletLand-mixed
  const hoodLead=i?24:0, dividerDrop=i?5:0
  const width=area*100/(n*holes*height)
  return {name:labels[i],x,start,ri,ro,r,span,slope,rise,frontRi,frontRo,midR:r,liftAt,innerAt,outerAt,
   nominalRi,nominalRo,outerLiftAt:liftAt,outerSlope:slope,outerRise:rise,radialAt,end:x+span,pack,nominal:span,step,netStep,hoodLead,dividerDrop,area,
-  holes,outletHoles:holes*2,n,width,height,slot,lead,diffuser,throat:lead+45,mixed:lead+65}
+  holes,outletHoles:holes*2,n,width,height,slot,lead,foilLength,initialMix,throat,mixed,diffuser,outletLand}
 })
 // Leave at least the original 4 mm radial allowance under the smallest
 // downstream bore. The short recirculation section remains at R70.
@@ -64,7 +67,7 @@ export const envelopeD=2*Math.max(...stages.map(d=>Math.max(d.frontRo+1.9,d.ro+w
  (d.outerAt(retainer.offset)+clampRise-.35)*seatCos+screwRise)))
 export const openArea=Math.PI*(fanD**2-splitD**2)/4e6
 export type Mode='overview'|'front'|'pair'|'return'|'ejector'|'single'|'flow'|'gas'|'heat'
-export type Lens='drive'|'assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'buffer'|'fan'|'web'
+export type Lens='assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'buffer'|'fan'|'web'
 export type Pose='iso'|'side'|'end'
 export const layerNames={nacelle:'风扇短涵道',fan:'轴流风扇',stator:'出口静叶与安装环',motor:'主电机',inlet:'电机后集气腔',adapter:'电机后法兰',compressor:'离心叶轮与驱动电机',compressorCase:'扩压器与集气腔',tailDuct:'换热段筒壁',casing:'冷侧导流壁与唇口',mix:'波瓣隔板与热侧内壁',cells:'圆台环形电堆',pipes:'中心体与一级回流壁',lines:'反应气管路与换热器',nozzle:'固定短喷口'}
 export type Layers=Record<keyof typeof layerNames,boolean>
@@ -72,6 +75,6 @@ export const defaults=Object.fromEntries(Object.keys(layerNames).map(k=>[k,true]
 export const packLayers={body:'圆台环形电堆',fairing:'冷侧导流壁',foil:'波瓣隔板',duct:'热侧内壁'}
 export type PackLayers=Record<keyof typeof packLayers,boolean>
 export const visiblePack:PackLayers={body:true,fairing:true,foil:true,duct:true}
-export type State={stroke:number,packs:PackLayers[],transparent:boolean,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
+export type State={packs:PackLayers[],transparent:boolean,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
 export const palette={cold:'#0b82cf',hot:'#ed761f',mix:'#009584',exhaust:'#8656b5'}
 export const phases=['完整气路','一级自回流','逐级掺混','尾段换热']

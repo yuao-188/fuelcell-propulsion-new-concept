@@ -94,13 +94,3 @@ nav a{font-size:clamp(14px,1.04vw,18px);gap:7px}
 @media(max-width:959px){nav{gap:21px}nav a{font-size:14px}}
 @media(max-width:640px){.app .lens .seq{grid-template-columns:1fr 1fr}.legend{gap:9px}.legend i{width:11px}.bottom .player{gap:0}.bottom .legend{flex-wrap:wrap}.mark{margin-left:0}}
 .app .lens-front .seq{grid-template-columns:repeat(2,minmax(0,1fr))}.lens-front .seq button:first-child{grid-column:1/-1}
-
-.stroke-top,.stroke-controls{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.stroke-top label{font-size:16px;font-weight:650;color:var(--ink)}
-.stroke-top output{font-size:20px;color:var(--green);font-weight:650}
-.stroke-top small{font-size:13px}
-.stroke input{width:100%;margin:13px 0 14px;accent-color:var(--green);display:block;touch-action:pan-y}
-.stroke-controls button{font-size:13px;flex:1;padding:8px 4px;border:1px solid var(--edge);color:#34555d}
-.stroke-controls .drive-play{background:#e3f2ef;color:#08675f;border-color:#cee3df;flex:1.5;font-weight:600}
-.stroke-controls .drive-play[aria-pressed=true]{background:#106f68;color:white}
-.stroke dl{margin:15px 0 0}

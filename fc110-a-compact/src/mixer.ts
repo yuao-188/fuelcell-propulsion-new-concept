@@ -19,7 +19,7 @@ export function mixerDims(i:number){
  const inLow=i<2?(collector?splitter.skinR:132):prev.ri,inMid=i?prev.ro+wrap/2:compressor.seatR-1.25
  const inHigh=d.frontRo
  // Accommodate the foil crest and valley between two surfaces of revolution.
- // The second stage has a straight socket for the sliding return splitter.
+ // The second stage has a straight seat for the fixed return lip.
  const hotGap=[21,26,60,78][i], spanR=(hotGap+slot)/2
  const lo=collector?inLow:r-spanR-8, hi=collector?186:r+spanR+8
  const split=collector?164:r+spanR-slot-d.dividerDrop
@@ -40,11 +40,11 @@ export function landLift(d:typeof stages[number],x:number){
 export function profile(d:Dimensions,x:number,w=0){
  const {lo,hi,split,throat,mixed,lead}=d
  if(x<=throat){
-   const t=ease((x-lead)/45), delta=8*w*ease((x-lead-7)/38)
+   const t=ease((x-lead)/d.foilLength), delta=8*w*ease((x-lead-7)/(d.foilLength-7))
    return {inner:lerp(d.inLow,lo,t),outer:lerp(d.inHigh,hi,t),divider:lerp(d.inMid,split,t)+delta}
  }
- // Start the second-stage hot turn immediately after the return-ring socket
- // to avoid an abrupt radial step in the 20 mm initial mixing length.
+ // Start the second-stage inner turn at the foil tip and finish both
+ // walls at the same axial station ahead of the next stack.
  const u=ease((x-mixed)/d.diffuser)
  const innerU=d.collector?ease((x-throat)/(mixed-throat+d.diffuser)):u
  const runout=landLift(d,x)
@@ -153,7 +153,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const n=waves*(part==='whole'?20:48)
   const steps=(a:number,b:number,count:number)=>Array.from({length:count+1},(_,k)=>lerp(a,b,k/count))
   const fuse=(...xs:number[][])=>[...new Set(xs.flat().map(x=>+x.toFixed(5)))].sort((a,b)=>a-b)
-  const inlet=fuse(steps(lead,throat,24),[lead+7,throat-3,throat-1,throat-.35])
+  const inlet=fuse(steps(lead,throat,d.foilLength/1.875),[lead+seatOffset,lead+7,throat-3,throat-1,throat-.35])
   const endBand=steps(L-7,L-.25,16)
   const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,32),
                 steps(mixed+diffuser,L,14),steps(L-14,L,18),steps(L-4,L,12),endBand,[L-.12,L])
@@ -170,7 +170,7 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
     if(parent===hood&&part==='whole')m.map=satin()
     add(name,skins,m,parent);add(name+'剖口',edges,metal(trim,.41,.33),parent)
   }
-  const g=(x:number)=>lerp(d.splitterHalf,.39,ease((x-lead)/45))*ease((throat-x)/3)
+  const g=(x:number)=>lerp(d.splitterHalf,.39,ease((x-lead)/d.foilLength))*ease((throat-x)/3)
   wall('冷热隔板 · 24 瓣',foil,inlet,(x,w)=>mid(x,w)-g(x),(x,w)=>mid(x,w)+g(x),'#ca9253','#ffd698',n,true)
   if(part==='lobes')return {group,foil,duct,hood}
   if(d.collector)duct.add(createSplitter(half,part==='sector'))

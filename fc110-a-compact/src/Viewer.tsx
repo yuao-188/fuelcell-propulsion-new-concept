@@ -1,4 +1,3 @@
-import {createSplitter,positionSplitter} from './splitter'
 import {moduleHardware} from './hardware'
 import {useEffect,useRef,useState} from 'react'
 import * as T from 'three'
@@ -33,12 +32,12 @@ const preset=(s:State)=>{
    return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
    if(s.lens==='sector')return fit([(pack+lead-hoodLead)/2,midR+(s.idx===3?6:1),-4],pack*1.64+hoodLead,ro+20,[.09,.11,1])
-   if(s.lens==='lobes')return fit([lead+27,r-5,0],244,182,[1,.62,.32])
+   if(s.lens==='lobes')return fit([lead+stages[s.idx].foilLength*.6,r-5,0],244,182,[1,.62,.32])
    if(s.lens==='ring')return fit([(pack+lead-hoodLead)/2,0,s.half?-40:0],680,615,[-1,.26,.55])
    if(hoodLead)return fit([start+(pack-hoodLead)/2,midR-6,-12],pack+185,ro+44,[.055,.08,1])
    return fit([start+pack/2,midR-9,-12],pack+260,ro+76,[.1,.14,1])
   case 'return':
-   if(s.lens==='drive')return fit([50,0,0],462,365,[1.63,.24,1])
+
    if(s.lens==='near')return fit([base+76,133,0],336,244,[.06,.085,1])
    if(s.lens==='split')return fit([stages[0].end+31,128,0],242,187,[.05,.082,1])
    return fit([base+237,0,-34],640,520,[-.13,.15,1])
@@ -94,7 +93,7 @@ export default function Viewer({s}:{s:State}){
   function updateFront(v:State){
    if(!front)return
    const full=v.mode==='overview'||v.mode==='front'
-   const showBoost=v.mode==='pair'||(v.mode==='return'&&v.lens!=='drive')||v.mode==='flow'||(v.mode==='gas'&&v.lens==='assembly'&&v.services[0])
+   const showBoost=v.mode==='pair'||v.mode==='return'||v.mode==='flow'||(v.mode==='gas'&&v.lens==='assembly'&&v.services[0])
    front.group.visible=full||showBoost
    if(!front.group.visible)return
    const isolated=v.lens==='wheel'||v.lens==='buffer'
@@ -154,9 +153,7 @@ export default function Viewer({s}:{s:State}){
     const pair=mode==='pair',single=mode==='single',gasView=mode==='gas',heat=mode==='heat',rec=mode==='return',flow=mode==='flow'
     const installed=mode==='overview'||flow
     const special=mode==='ejector'&&lens!=='assembly'
-    if(rec&&lens==='drive'){
-      cached('drive'+half,()=>createSplitter(half,false,true))
-    }else if(special){
+    if(special){
       const key=['mixer',idx,lens,half].join()
       const m=cached(key,()=>createMixer(idx,half,lens==='ring'?'whole':lens==='lobes'?'lobes':'sector').group)
       m.children[0].visible=l.mix;m.children[1].visible=l.pipes;m.children[2].visible=l.casing
@@ -210,7 +207,7 @@ export default function Viewer({s}:{s:State}){
         }
       }
     }
-    if(v.traces&&half&&(flow||rec&&lens!=='drive'))gas=paths(v)
+    if(v.traces&&half&&(flow||rec))gas=paths(v)
     changed=true;renderer.shadowMap.needsUpdate=true
   }
   // The four service labels follow the actual ports in the section plane.
@@ -252,11 +249,6 @@ export default function Viewer({s}:{s:State}){
     const mode=old?.mode!==v.mode||old?.idx!==v.idx||old?.lens!==v.lens
     if(mode||old?.packs!==v.packs||old?.transparent!==v.transparent||old?.layers!==v.layers||old?.half!==v.half||old?.traces!==v.traces||old?.step!==v.step||old?.services!==v.services)assembly(v)
     if(mode||v.lens==='wheel'&&old?.layers!==v.layers||v.lens==='connections'&&old?.layers.cells!==v.layers.cells||old?.pose!==v.pose||v.mode==='flow'&&old?.step!==v.step||old?.reset!==v.reset||old?.half!==v.half)orient(v)
-    if(changed||v.stroke!==old?.stroke){
-      if(built.get([1,v.half].join())?.g.visible)positionSplitter(built.get([1,v.half].join())!.duct,v.stroke)
-      for(const [k,g] of cache)if(g.visible&&(k.startsWith('drive')||k.startsWith('mixer,1,')))positionSplitter(g,v.stroke)
-      if(v.stroke!==old?.stroke){changed=true;renderer.shadowMap.needsUpdate=true}
-    }
     if(v.playing&&gas)time+=delta*.001*v.speed
     controls.update()
     if(changed){
