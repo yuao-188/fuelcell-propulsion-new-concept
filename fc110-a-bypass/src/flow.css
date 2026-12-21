@@ -1,0 +1,44 @@
+.fc-gas-flow{
+  position:absolute;
+  inset:60px 14px 74px;
+  color:#193e4f;
+  pointer-events:none;
+}
+.fc-gas-flow svg{
+  width:100%;
+  height:100%;
+  display:block;
+  text-anchor:middle;
+  fill:currentColor;
+  font:640 20px "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+}
+.fc-gas-flow .fc-process{font-weight:550;font-size:17px}
+.fc-gas-flow g,.fc-gas-flow text,.fc-gas-flow circle{transition:opacity .22s}
+.fc-gas-flow .fc-muted{opacity:.23}
+.fc-gas-flow .fc-opening{fill:#516a75;font-size:17px;font-variant-numeric:tabular-nums}
+.fc-gas-flow .fc-opening rect{fill:#f6fafb;stroke:#adbec4;stroke-width:1.2}
+.fc-gas-flow .fc-opening[data-open=true]{fill:#9d3434}
+.fc-gas-flow .fc-opening[data-open=true] rect{fill:#fff4f1;stroke:#dcaaa0}
+.fc-gas-flow .fc-pulse{
+  stroke-dasharray:.1 24.9;
+  animation:fc-motion var(--run) linear infinite;
+  opacity:.92;
+}
+@keyframes fc-motion{from{stroke-dashoffset:0}to{stroke-dashoffset:-25}}
+.fc-gas-flow .fc-muted .fc-pulse{visibility:hidden}
+.fc-gas-flow[data-running=false] .fc-pulse{animation-play-state:paused}
+.stage:has(> .fc-gas-flow) .bottom{flex-wrap:wrap-reverse;row-gap:4px}
+@media(max-width:1190px){
+  .fc-gas-flow{inset:60px 6px 94px}
+}
+@media(max-width:650px) and (orientation:portrait){
+  .app .stage:has(> .fc-gas-flow){height:calc(244vw + 90px);min-height:648px;max-height:1080px}
+  .cinema .stage:has(> .fc-gas-flow){height:100%;min-height:0;max-height:none}
+}
+@media(max-width:650px){
+  .fc-gas-flow{inset:54px 4px 94px}
+  .stage:has(> .fc-gas-flow) .bottom{justify-content:center}
+  .stage:has(> .fc-gas-flow) .legend{gap:6px;font-size:clamp(10px,2.8vw,12px)}
+  .stage:has(> .fc-gas-flow) .legend i{width:12px}
+  .stage:has(> .fc-gas-flow) .player button{font-size:12px;padding:3px 5px}
+}
