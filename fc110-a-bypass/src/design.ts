@@ -66,7 +66,7 @@ export const envelopeD=2*Math.max(...stages.map(d=>Math.max(d.frontRo+1.9,d.ro+w
  (d.outerAt(retainer.offset)+clampRise-.35)*seatCos+screwRise)))
 export const openArea=Math.PI*(fanD**2-splitD**2)/4e6
 export type Mode='overview'|'front'|'pair'|'return'|'ejector'|'single'|'flow'|'gas'|'heat'
-export type Lens='assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'buffer'|'fan'|'web'
+export type Lens='drive'|'assembly'|'sector'|'lobes'|'ring'|'near'|'split'|'heat'|'connections'|'separator'|'diagram'|'wheel'|'join'|'buffer'|'fan'|'web'
 export type Pose='iso'|'side'|'end'
 export const layerNames={nacelle:'风扇短涵道',fan:'轴流风扇',stator:'出口静叶与安装环',motor:'主电机',inlet:'电机后集气腔',adapter:'电机后法兰',compressor:'离心叶轮与驱动电机',compressorCase:'扩压器与集气腔',tailDuct:'换热段筒壁',casing:'冷侧导流壁与唇口',mix:'波瓣隔板与热侧内壁',cells:'圆台环形电堆',pipes:'中心体与一级回流壁',lines:'反应气管路与换热器',nozzle:'固定短喷口'}
 export type Layers=Record<keyof typeof layerNames,boolean>

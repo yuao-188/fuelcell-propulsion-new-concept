@@ -115,3 +115,13 @@ nav a{font-size:clamp(14px,1.04vw,18px);gap:7px}
 .vanes span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .vanes span:before{content:'';width:15px;height:5px;border-radius:2px;background:#187fc1}
 .vanes span+span:before{background:#c14a2d}
+
+.drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.drive-actions button{background:#f5f9fa;border:1px solid #d7e4e6;padding:8px 5px;font-size:14px;color:#275365}
+.drive-actions button:first-child{background:#e4f3ef;color:#096c63;border-color:#c5e2dd}
+.drive-actions button:hover,.drive-actions button:focus-visible{border-color:#118077}
+.drive-actions [aria-pressed=true]:first-child{background:#106e66;color:white}
+.drive-panel dl>div{font-size:13px}
+.drive-panel dl>div+div{margin-top:3px}
+.drive-panel dd{font-variant-numeric:tabular-nums}
+@media(max-width:650px){.drive-actions{margin:7px 0}.drive-panel dl{display:flex;justify-content:space-between;gap:7px}.drive-panel dl>div{gap:5px;font-size:12px}.drive-panel dl>div+div{margin:0}}

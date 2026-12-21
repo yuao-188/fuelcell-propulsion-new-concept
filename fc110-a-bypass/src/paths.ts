@@ -2,8 +2,8 @@ import * as T from 'three'
 import {State,stages,base,tail,end,palette,serviceR} from './design'
 import {slotField} from './plateFields'
 import {returnMid} from './assembly'
-import {mixerDims,moveTip,profile} from './mixer'
-import {motion,seam,swing} from './linkage'
+import {dividerAt,mixerDims,moveTip,profile} from './mixer'
+import {motion,seam} from './linkage'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
 const lerp=(a:number,b:number,u:number)=>a+u*(b-a)
@@ -55,7 +55,10 @@ function bypassRuns(openings:State['openings'],onward:ReturnType<typeof passage>
    // Enter below the fixed lip, cross above the moving trailing edge,
    // then turn into the annular passage. Do not spline across the lip.
    const entry=bezier(from,[10,from[1]],[seam-11,y],gate)
-   const out=bezier(exit,[tip.x+12,y],[tip.x+13,r],[tip.x+35,r])
+   // Pass between adjacent rods, above the moving synchronising ring.
+   // Drop to the common annulus downstream of the ring's rear shoulder.
+   const {ring}=motion(d.inMid,value)
+   const out=bezier(exit,[ring.x+4,y],[ring.x+8,r],[ring.x+29,r])
    branches.push([...entry,...out].map(([x,y])=>[d.start+x,y]))
  }
  if(!branches.length)return branches
@@ -101,27 +104,19 @@ export function paths(s:State){
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const opening=i>=2?s.openings[i-2]:0
-    const pose=opening?motion(d.inMid,opening):null
-    // Trace the two sides of a single divider. Blend from the fixed intake
-    // to the swinging vane and back onto the fixed lobe at its hinge.
-    const prop=(side:number)=>samples(i>=2?36:24,t=>{
-     let u=d.lead+t*d.foilLength
-     let divider=profile(d,u).divider
-     if(pose&&u<pose.U.x){
-       const q=swing(u,divider,pose.U,pose.b)
-       const k=Math.min(1,u/12,(pose.U.x-u)/7),f=k*k*(3-2*k)
-       u=lerp(u,q.x,f)
-       divider=lerp(divider,q.r,f)
-     }
-     const p=profile(d,u)
-     return [d.start+u,side?lerp(p.inner,divider,.5):lerp(divider,p.outer,.5)]
-    })
-    const track=prop(0)
+    // Follow the divider at the actual axial station. The upstream hinge
+    // stays fixed while the moving vane feeds a continuous lobed section.
+    const count=i>=2?36:24,track:Pt[]=[],upstream:Pt[]=[]
+    for(let j=0;j<=count;j++){
+      const u=d.lead+d.foilLength*j/count,p=profile(d,u)
+      const divider=i>=2?dividerAt(d,u,opening):p.divider
+      track.push([d.start+u,lerp(divider,p.outer,.5)])
+      upstream.push([d.start+u,lerp(p.inner,divider,.5)])
+    }
     const inlet=track[0][1]
     const prev=stages[i-1],run=prev?prev.span*.86:118
     const approach=(dx:number)=>inlet+(prev?prev.outerAt(prev.span-dx)-prev.ro:dx*.028)
     line(cold,[[x-run,approach(run)],[x-48,approach(48)],[x-14,approach(14)],...track])
-    const upstream=prop(1)
     if(opening){
       const drop=profile(d,seam).inner-moveTip(i,opening).r
       for(const point of upstream){
@@ -133,7 +128,7 @@ export function paths(s:State){
     line(hot,upstream)
     const last=local&&i===1
     const exit=profile(d,d.mixed),centre=(exit.inner+exit.outer)/2
-    for(const y of [(d.hi+d.split)/2,(d.lo+d.split)/2])
+    for(const y of [track.at(-1)![1],upstream.at(-1)![1]])
       line(mix,samples(14,t=>[x+d.foilLength+t*d.initialMix,lerp(y,centre,t*t*(3-2*t))]),true)
     for(const channel of !i&&s.step!==2?[returned,onward[i]]:[onward[i]]){
       const {points,fraction}=channel

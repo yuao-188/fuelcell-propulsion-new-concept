@@ -31,6 +31,7 @@ const preset=(s:State)=>{
    if(s.lens==='web')return fit([tail+46,0,0],720,660,[1,.15,.4])
    return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
+   if(s.lens==='drive')return fit([54,84,-9],128,81,[-.075,.16,1])
    if(s.lens==='sector'&&s.idx>=2)return fit([(pack-hoodLead)/2,ro*.5+24,-13],pack+76,ro+12,[.09,.12,1])
    if(s.lens==='sector')return fit([(pack+lead-hoodLead)/2,midR+(s.idx===3?6:1),-4],pack*1.64+hoodLead,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+stages[s.idx].foilLength*.6,r-5,0],244,182,[1,.62,.32])
@@ -157,7 +158,7 @@ export default function Viewer({s}:{s:State}){
     if(mode==='ejector'&&lens==='assembly'&&idx>=2&&l.pipes)cached('bay'+idx+half,()=>bypassBay(idx,half))
     const special=mode==='ejector'&&lens!=='assembly'
     if(special){
-      const key=['mixer',idx,lens,half].join()
+      const key=['mixer',idx,lens==='drive'?'sector':lens,half].join()
       const m=cached(key,()=>createMixer(idx,half,lens==='ring'?'whole':lens==='lobes'?'lobes':'sector').group)
       m.children[0].visible=l.mix;m.children[1].visible=l.pipes;m.children[2].visible=l.casing
       if(m.userData.link)m.userData.link.visible=l.pipes&&l.mix

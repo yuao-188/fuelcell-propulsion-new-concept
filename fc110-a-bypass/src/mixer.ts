@@ -1,4 +1,4 @@
-import {installLinkage,motion,swing,hingeX,seam,lowerR,vaneEnd} from './linkage'
+import {installLinkage,motion,swing,hingeX,seam,lowerR,vaneEnd,upperX,rearX} from './linkage'
 import {createSplitter} from './splitter'
 import * as THREE from 'three'
 import {serviceR,serviceWall,stages,clampRise,wrap,compressor,splitter} from './design'
@@ -42,12 +42,7 @@ export function profile(d:Dimensions,x:number,w=0){
  const {lo,hi,split,throat,mixed,lead}=d
  if(x<=throat){
    const t=ease((x-lead)/d.foilLength), delta=8*w*ease((x-lead-7)/(d.foilLength-7))
-   // Single serial separator: the front vane ends at its hinge. Only
-   // the downstream section develops lobes, over the remaining length.
-   const pivot=d.inMid-5
-   const divider=!d.variable?lerp(d.inMid,split,t)+delta:
-      x<vaneEnd?lerp(d.inMid,pivot,ease(x/vaneEnd)):
-      lerp(pivot,split+8*w,ease((x-vaneEnd-1.99)/(throat-vaneEnd-1.99)))
+   const divider=!d.variable?lerp(d.inMid,split,t)+delta:dividerAt(d,x,0,w)
    return {inner:lerp(d.inLow,lo,t),outer:lerp(d.inHigh,hi,t),divider}
  }
  // Start the second-stage inner turn at the foil tip and finish both
@@ -58,6 +53,24 @@ export function profile(d:Dimensions,x:number,w=0){
  const inner=lerp(lo,d.frontRi+1.2,innerU)+runout
  const outer=lerp(hi,d.frontRo-1.2,u)+runout
  return {inner,outer,divider:(inner+outer)/2}
+}
+const blue=(mid:number,x:number)=>mid-4*ease((x-upperX)/(vaneEnd-upperX))
+// Trace the actual meridian through the two fixed bearings and the sliding
+// tongue between the moving blue tip and the stationary red lobes.
+export function dividerAt(d:Dimensions,x:number,opening:number,w=0){
+ const mid=d.inMid
+ if(x<=upperX)return mid
+ if(x>=rearX)return lerp(mid-11,d.split+8*w,ease((x-rearX-1.99)/(d.throat-rearX-1.99)))
+ if(!opening)return x<vaneEnd?blue(mid,x):lerp(mid-4,mid-11,(x-vaneEnd)/(rearX-vaneEnd))
+ const {U,b,tip,rear}=motion(mid,opening)
+ if(x>=tip.x)return lerp(tip.r,rear.r,(x-tip.x)/(rear.x-tip.x))
+ let left=U.x,right=vaneEnd
+ for(let k=0;k<18;k++){
+   const u=(left+right)/2
+   if(swing(u,blue(mid,u),U,b).x<x)left=u
+   else right=u
+ }
+ return swing(left,blue(mid,left),U,b).r
 }
 export function moveTip(i:number,opening:number){
  const d=mixerDims(i),m=motion(d.inMid,opening)
@@ -183,10 +196,10 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   }
   const g=(x:number)=>lerp(d.splitterHalf,.39,ease((x-lead)/d.foilLength))*ease((throat-x)/3)
   if(i>=2){
-    const xh=vaneEnd, yh=d.inMid-5
+    const xh=rearX, yh=d.inMid-11
     const axle=Array.from({length:41},(_,j)=>xh-1.99*Math.cos(PI*j/40))
     const depth=(x:number)=>Math.sqrt(Math.max(0,1.99**2-(x-xh)**2))
-    wall('矢量板与波瓣共用铰座',foil,axle,x=>yh-depth(x),x=>yh+depth(x),'#597283','#d0dce5')
+    wall('伸缩搭接片后铰座',foil,axle,x=>yh-depth(x),x=>yh+depth(x),'#597283','#d0dce5')
     // The fixed rear foil has a concave seat on the outside of the pin.
     const aft=xh+1.99, seat=g(aft), theta=Math.asin(seat/1.99)
     const lands=Array.from({length:13},(_,j)=>xh+1.99*Math.cos(theta*(1-j/12)))
@@ -213,9 +226,18 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
     wall('旁通板前座',duct,[0,...barrel.slice(0,15)],
       x=>lerp(lowerR-2.1,lowerR-halfHeight(attach),ease((x-root)/(attach-root))),
       x=>x<root?d.inLow:lowerR-halfHeight(x),'#456679','#90b1c0')
+    // Capture the upstream pin between two seats fixed to the stack face.
+    const journal=barrel.map(x=>x-hingeX+upperX)
+    const dy=(x:number)=>Math.sqrt(Math.max(0,1.99**2-(x-upperX)**2))
+    const center=d.inMid
+    wall('蓝板固定铰轴',foil,journal,x=>center-dy(x),x=>center+dy(x),'#415e77','#d9e6ed')
+    for(const dir of [-1,1]){
+      const outerFace=()=>center+dir*1.99, pocket=(x:number)=>center+dir*dy(x)
+      wall('堆面固定轴座',foil,[0,...journal.slice(0,21)],dir>0?pocket:outerFace,dir>0?outerFace:pocket,'#607d8c','#9dbece')
+    }
     const trailing=[seam,...hotXs.filter(x=>x>seam)]
     wall('热侧固定后壁',duct,fuse(trailing,steps(seam,seam+3,8)),(x,w)=>inner(x,w)-2*Math.min(1,(x-seam)/3)+.8*land(x),inner,'#456679','#90b1c0')
-    installLinkage(group,foil,duct,d.inMid,x=>inner(x,0),x=>mid(x,0),half,part==='sector')
+    installLinkage(group,foil,duct,d.inMid,x=>inner(x,0),x=>blue(d.inMid,x),half,part==='sector')
     if(part==='sector'){
       wall('中心套筒剖面',duct,[i===2?-7.2:0,L],()=>serviceR-serviceWall,()=>serviceR,'#657f93','#bfd5e4')
       if(i===2)wall('旁通前封环',duct,[-7.2,-2.2],()=>serviceR,x=>stages[1].ri-d.slope*x,'#657f93','#b8c5d2')
