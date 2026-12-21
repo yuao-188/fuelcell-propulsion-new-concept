@@ -1,8 +1,8 @@
 import {moduleHardware} from './hardware'
 import * as T from 'three'
-import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor,serviceR,serviceWall,splitter} from './design'
+import {base,tail,stages,heatEnd,fairingX,exhaustR,compressor,serviceWall,splitter} from './design'
 import {createMixer,landLift} from './mixer'
-import {sleeve,ports,sleeveBlend} from './penetrations'
+import {sleeve,ports} from './penetrations'
 import {coreExits,inletPorts,circuit} from './circuit3d'
 import {createStack} from './stacks'
 
@@ -75,30 +75,12 @@ export function buildModule(i:number,half:boolean){
  g.name=st.name+'圆台电堆及前置混合器'
  return {g,stack,duct,hood,foil}
 }
-// Close the dry annulus upstream of the first adjustable inlet. The nose seats
-// on the machined Ø135 outlet shoulder, clear of the branch at x=-14 and
-// the hinge at x=0. No corresponding seal under the third or fourth stage.
-function bypassSeal(g:T.Group,half:boolean){
- const {add,trim,deep}=tooling(g,half),s=stages[1],x=s.end,r=serviceR
- const bore=(d:number)=>s.innerAt(s.span-d)
- add('二级堆后旁通腔前封环',[
-   [x-7.2,r],[x-6.8,r+.54],[x-4.08,r+1.5],[x-4.08,bore(4.08)-1],
-   [x-2.74,bore(2.74)-1],[x-2.74,r+2.1],[x-2.2,r+.4],[x-2.2,r]
- ],trim)
- add('旁通封环密封带',[
-   [x-4.08,bore(4.08)-1],[x-4.08,bore(4.08)],
-   [x-2.74,bore(2.74)],[x-2.74,bore(2.74)-1]
- ],deep)
-}
-// Local cutaway in assembly coordinates. End both the sleeve and its lines
-// exactly on the adjacent stack faces; leave the interstage space continuous.
+// The service lines remain continuous in the open centre. No short
+// sleeve is inserted between modules in the isolated mixer view.
 export function bypassBay(i:number,half:boolean){
- const g=new T.Group(),{core}=tooling(g,half)
- const start=stages[i-1].x,stop=stages[i].end
- const cuts=ports.filter(p=>p.x>start&&p.x<stop)
- g.name='级间旁通环道与反应气管组'
- g.add(sleeve(start,stop,serviceR-serviceWall,serviceR,cuts,half,core,'反应气管系中心体'))
- if(i===2)bypassSeal(g,half)
+ const g=new T.Group()
+ g.name='级间旁通与反应气管组'
+ if(i===1)g.add(pipes(half,'bay'))
  g.add(circuit(half,i-1,i,false,true))
  return g
 }
@@ -138,45 +120,45 @@ function returnLiner(u:number){
 const bendLip=(u:number)=>compressor.sleeveRo+lipThickness*(1-taper(u,bendEnd,bendEnd+lipLength))
 export const returnMid=(u:number)=>(coreOuter(u)+(bendLip(u)-compressor.sleeveRo)+returnLiner(u))*.5
 
-export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'join'='full'){
+export function pipes(half:boolean,extent:'full'|'bay'|'pair'|'short'|'heat'|'join'='full'){
  const g=new T.Group(),{add,box,trim,deep,core,wall}=tooling(g,half)
- const withFront=extent!=='heat'
- const start=withFront?base+junction:stages[3].x
- const stop=extent==='join'?stages[0].x:extent==='pair'?stages[1].end:extent==='short'?stages[1].x:fairingX
- const cuts=[...ports,...coreExits].filter(p=>p.x>start&&p.x<stop).sort((a,b)=>a.x-b.x)
- // The four-stage bore narrows behind the first return bend. Transition
- // between bulkheads, clear of the branch penetrations and the saddle feet.
- const {neck:thin,reduced,flare,wide}=sleeveBlend
- function barrel(a:number,b:number,r:number){
-   const x=Math.max(start,a),y=Math.min(stop,b)
-   if(x>=y)return
-   const holes=cuts.filter(p=>p.x>x&&p.x<y)
-   g.add(sleeve(x,y,r-serviceWall,r,holes,half,core,'反应气管系中心体'))
+ // Only the short exhaust nose carries the wet exhaust outlet gland.
+ // Its inlet lip and seat are separate from the forward return housing.
+ if(extent==='full'||extent==='heat'){
+   const x=tail+116
+   add('尾锥前缘收边',[[x-2.4,68.8],[x-2.05,69.55],[x-1.26,70],[x,70],
+     [x,70-serviceWall],[x-1.26,70-serviceWall],[x-2.05,68.05]],trim)
+   g.add(sleeve(x,fairingX,70-serviceWall,70,[coreExits[1]],half,core,'尾锥排气接头座'))
  }
- function blend(a:number,b:number,u:number,v:number){
-   if(b<=start||a>=stop)return
-   const path=Array.from({length:27},(_,j):Pt=>{
-     const t=j/26
-     return [a+(b-a)*t,u+(v-u)*t*t*(3-2*t)-serviceWall]
+ if(extent==='heat')return g
+ const start=base+junction,firstEnd=stages[0].end
+ // The return bend lands on R66.5 from x=14 to x=16.2, measured
+ // from the first stack outlet. Leave every line exposed beyond it.
+ if(extent==='join'){
+   g.add(sleeve(start,stages[0].x,70-serviceWall,70,[],half,core,'一级增压过渡'))
+ }else{
+   const barrel=(a:number,b:number,r:number)=>{
+     const holes=ports.filter(p=>p.x>a&&p.x<b)
+     g.add(sleeve(a,b,r-serviceWall,r,holes,half,core,'一级回流中心体'))
+   }
+   barrel(extent==='bay'?stages[0].x:start,neckStart,70)
+   const taperWall=Array.from({length:27},(_,j):Pt=>{
+     const u=neckStart+(neckEnd-neckStart)*j/26
+     return [u,coreOuter(u-base)-serviceWall]
    })
-   wall('中心体变径过渡',path,serviceWall,core)
+   wall('中心体变径过渡',taperWall,serviceWall,core)
+   barrel(neckEnd,firstEnd+16.2,splitter.barrelR)
  }
- barrel(start,neckStart,70)
- blend(neckStart,neckEnd,70,splitter.barrelR)
- barrel(neckEnd,thin,splitter.barrelR)
- blend(thin,reduced,splitter.barrelR,serviceR)
- barrel(reduced,flare,serviceR)
- // Keep the sleeve straight through the fourth outlet. Begin the taper only
- // in the open collector and finish upstream of the first header boss.
- blend(flare,wide,serviceR,70)
- if(start<stages[1].end&&stop>=stages[1].end)bypassSeal(g,half)
- barrel(wide,stop,70)
- if(!withFront)return g
  const st=stages[0],front=base+bendEnd
  const trace=(a:number,b:number,count:number,fn:(u:number)=>number)=>Array.from({length:count+1},(_,i):Pt=>{
    const u=a+(b-a)*i/count
    return [base+u,fn(u)]
  })
+ if(extent==='bay'){
+   const feed=ports.filter(p=>p.x>st.x&&p.x<st.end)
+   g.add(sleeve(st.x,st.end,st.frontRi-2,st.frontRi,feed,half,deep,'一级短回流壁',st.slope))
+   return g
+ }
  const outer=trace(shoulder,junction,64,coreOuter)
  const bore=trace(shoulder,junction,64,u=>compressor.sleeveRi+(67.6-compressor.sleeveRi)*taper(u,shoulder,junction))
  add('堆前增压段中心管',[[base,compressor.sleeveRo],...outer,...bore.reverse(),[base,compressor.sleeveRi]],core)
@@ -202,3 +184,4 @@ export function pipes(half:boolean,extent:'full'|'pair'|'short'|'heat'|'join'='f
  // The fixed lip and its sealed return bend belong to the second inlet.
  return g
 }
+

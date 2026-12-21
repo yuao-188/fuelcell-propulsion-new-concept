@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Aperture,Box,RefreshCw,Wind,Layers,Cylinder,Waypoints,RotateCcw,SlidersHorizontal,Maximize,Minimize,Pause,Play,Move3d,Network,Fan,ScanLine,Ruler,X} from 'lucide-react'
 import Viewer from './Viewer'
 import {vaneEnd,motion} from './linkage'
+import {firstSeat,firstWall} from './firstGate'
 import {mixerDims,edgeAreas} from './mixer'
 import Flow from './Flow'
 import Circuit from './Circuit'
@@ -36,7 +37,7 @@ function init(mode:Mode):State{
  const sideProfile=mode==='overview'&&['#frustum','#profile'].includes(location.hash)
  const lens=mode==='ejector'&&/^#(drive|actuator)/.test(location.hash)?'drive':mode==='return'&&location.hash==='#splitter'?'split':mode==='single'&&location.hash==='#channels'?'split':mode==='front'&&['#compressor','#motor'].includes(location.hash)?'join':mode==='front'&&location.hash==='#buffer'?'buffer':section?'assembly':lenses[mode]?.[0]||'assembly'
  const layers={...defaults,cells:mode!=='gas',lines:mode!=='return'&&mode!=='flow',...detailVisibility(lens)}
- return {mode,sync:false,openings:[0,0],packs:[{...visiblePack},{...visiblePack}],transparent:false,services:lineNames.map((_,i)=>mode!=='heat'||i===2||i===4),lens,pose:sideProfile||section?.[1]||mode==='return'||mode==='flow'||lens==='join'?'side':'iso',idx:mode==='ejector'?Number(section?.[1]||(location.hash==='#drive-4'?4:3))-1:0,half:!sideProfile&&!(mode==='overview'&&location.hash==='#compact')&&!['gas','heat'].includes(mode),traces:mode==='flow'||mode==='return'&&lens!=='split',layers,reset:0,playing:true,speed:1,step:0}
+ return {mode,sync:false,firstGate:0,openings:[0,0],packs:[{...visiblePack},{...visiblePack}],transparent:false,services:lineNames.map((_,i)=>mode!=='heat'||i===2||i===4),lens,pose:sideProfile||section?.[1]||mode==='return'||mode==='flow'||lens==='join'?'side':'iso',idx:mode==='ejector'?Number(section?.[1]||(location.hash==='#drive-4'?4:3))-1:0,half:!sideProfile&&!(mode==='overview'&&location.hash==='#compact')&&!['gas','heat'].includes(mode),traces:mode==='flow'||mode==='return'&&lens!=='split',layers,reset:0,playing:true,speed:1,step:0}
 }
 function Seq({values,chosen,on,aria}:{values:string[],chosen:number,on:(i:number)=>void,aria:string}){
  return <div className="seq" role="group" aria-label={aria}>{values.map((v,i)=><button key={v} aria-pressed={i===chosen} onClick={()=>on(i)}>{v}</button>)}</div>
@@ -61,9 +62,9 @@ function Dimensions({close}:{close:()=>void}){
  <table><thead><tr>{['级次','入口数','出口数','入口宽','出口宽','整级面积 cm²'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
  <p>模型在堆长中点布置分流脊。每条入口流道分为两条等宽出口流道，孔宽由方案 C 的有效流通面积、片数和中径孔高折算。</p>
- <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口，外侧热气进入二级波瓣引射器。</p>
- <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的隔板全长 {stages[1].foilLength} mm。蓝板与红色波瓣刚性连接，共用堆面上的前铰轴。初始位置下，蓝板与波瓣的轴向长度分别为 {vaneEnd} mm 和 {stages[2].throat-vaneEnd} mm。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
- <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。中心套筒外径 120 mm，壁厚 2.4 mm。下板根部与套筒之间的单边净高为 5.5 mm。旁通气沿套筒外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
+ <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口。外扩壳由推杆和联动杆驱动，完全外扩时贴合金色波瓣内侧，关闭通往二级的热气口。</p>
+ <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的隔板全长 {stages[1].foilLength} mm。蓝板与灰色波瓣刚性连接，共用堆面上的前铰轴。初始位置下，蓝板与波瓣的轴向长度分别为 {vaneEnd} mm 和 {stages[2].throat-vaneEnd} mm。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
+ <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。下板后缘下翻，灰色波瓣与抬高的后壁完全贴合时，该级间热气口关闭。中心套筒在一级回弯处终止，旁通气沿管组外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
  <h3>尾缘开口面积</h3><p>在波瓣尾缘的各个周向位置，分别取外壁至尾缘、尾缘至内壁的开口，投影到垂直于发动机轴线的平面后累加。显示值为几何毛面积，未扣除零件的局部遮挡。开度表示机构行程，实际流量还取决于压差与流阻。</p>
  <h3>前后端组件</h3><p>风扇 Φ{fanD}，空气经电机两端的通风窗进入一级堆前的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
  </article></div>
@@ -78,9 +79,9 @@ function App(){
  const home=m==='overview',front=m==='front',pair=m==='pair',rec=m==='return',single=m==='single',flow=m==='flow',ej=m==='ejector',gas=m==='gas',heat=m==='heat'
  const flatFlow=flow&&flat,projected=home&&projection,view3D=!flatFlow&&!projected&&lens!=='diagram'
  const d=stages[idx],opts=lenses[m]
- const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:phases[s.step]}
+ const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':idx===1&&lens!=='lobes'?'一级至二级 · 外扩封口':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:phases[s.step]}
  useEffect(()=>{
-   function change(){const id=address();set(prev=>({...init(id),speed:prev.speed,openings:prev.openings,sync:prev.sync}));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
+   function change(){const id=address();set(prev=>({...init(id),speed:prev.speed,firstGate:prev.firstGate,openings:prev.openings,sync:prev.sync}));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
    function key(e:KeyboardEvent){if(e.key==='Escape'){measure(false);expand(false)}}
    window.addEventListener('hashchange',change);window.addEventListener('keydown',key)
    return ()=>{window.removeEventListener('hashchange',change);window.removeEventListener('keydown',key)}
@@ -89,28 +90,41 @@ function App(){
  function look(a:Lens){
    const start=init(m)
    const cut=!['fan','ring','web','separator','diagram'].includes(a)&&!(gas&&a==='assembly')
-   patch({...start,openings:s.openings,sync:s.sync,lens:a,idx,speed:s.speed,half:cut,traces:rec?a!=='split':start.traces,pose:a==='connections'||a==='join'||rec?'side':'iso',
+   patch({...start,firstGate:s.firstGate,openings:s.openings,sync:s.sync,lens:a,idx,speed:s.speed,half:cut,traces:rec?a!=='split':start.traces,pose:a==='connections'||a==='join'||rec?'side':'iso',
      services:lineNames.map((_,i)=>a!=='web'||i===2||i===4),layers:{...start.layers,...detailVisibility(a),cells:gas?a==='connections':true,motor:a!=='wheel',compressorCase:a!=='wheel',nacelle:a!=='fan'}})
  }
+ const first=ej&&idx===1&&lens!=='lobes'
+ const liftDemo=first||rec||pair
  const actuated=ej&&idx>=2
  const position=actuated?motion(mixerDims(idx).inMid,s.openings[idx-2]):null
  const areas=actuated?edgeAreas(mixerDims(idx),s.openings[idx-2]):null
  const zero=actuated?motion(mixerDims(idx).inMid,0):null
  useEffect(()=>{animate(false)},[idx,m,lens,s.sync])
  useEffect(()=>{
-   if(!demo||!actuated)return
+   if(!demo||(!actuated&&!liftDemo))return
    let timer=0,then=performance.now(),elapsed=0
-   const start=s.openings[idx-2],phase=Math.acos(1-start/50)
+   const start=liftDemo?s.firstGate:s.openings[idx-2],phase=Math.acos(1-start/50)
    function tick(now:number){
      elapsed+=Math.max(0,Math.min(now-then,95));then=now
      const n=Math.round(50-50*Math.cos(phase+elapsed*Math.PI/2400))
-     set(old=>old.mode!==m||old.idx!==idx||old.openings[idx-2]===n?old:{...old,
+     set(old=>old.mode!==m||old.idx!==idx?old:liftDemo?(old.firstGate===n?old:{...old,firstGate:n}):old.openings[idx-2]===n?old:{...old,
        openings:old.sync?[n,n]:idx===2?[n,old.openings[1]]:[old.openings[0],n]})
      timer=requestAnimationFrame(tick)
    }
    timer=requestAnimationFrame(tick)
    return ()=>cancelAnimationFrame(timer)
- },[demo,actuated,m,idx,s.sync,lens])
+ },[demo,actuated,liftDemo,m,idx,s.sync,lens])
+ const liftControl=(home&&!projected||flow||pair||rec||first)&&<section className="block first-gate">
+   <div className="link-title"><h3>一级至二级 · 外扩壳</h3><output>{s.firstGate}<small>%</small></output></div>
+   <input id="firstGate" type="range" aria-label="一级出口外扩行程" min={0} max={100} step={1} value={s.firstGate}
+     style={{'--open':s.firstGate+'%'} as React.CSSProperties} onChange={e=>{animate(false);patch({firstGate:e.currentTarget.valueAsNumber})}}/>
+   <div className="ends"><span>正常掺混</span><span>封闭热气口</span></div>
+   {(first||rec||pair)&&<div className="drive-actions">
+     <button onClick={()=>animate(!demo)} aria-pressed={demo}>{demo?<Pause size={15}/>:<Play size={15}/>}{demo?'暂停联动':'演示联动'}</button>
+     <button onClick={()=>{animate(false);patch({firstGate:s.firstGate===100?0:100})}}>{s.firstGate===100?'复位':'完全外扩'}</button>
+   </div>}
+   {first&&<Facts rows={[[ '剖面外扩量',(firstWall(firstSeat,s.firstGate)-firstWall(firstSeat,0)).toFixed(1)+' mm'],['热气口状态',s.firstGate===100?'已贴合':s.firstGate===0?'全开':'调节中']]}/>}
+ </section>
  const bypass=(home&&!projected||flow||actuated)&&<section className="block bypass">
    <div className="link-title"><h3>旁通开度</h3><label><input type="checkbox" checked={s.sync} onChange={e=>{
      const sync=e.target.checked,value=s.openings[ej?idx-2:lastBay]
@@ -125,7 +139,7 @@ function App(){
          patch({openings:s.sync?[n,n]:j===0?[n,s.openings[1]]:[s.openings[0],n],idx:ej&&!s.sync?j+2:idx})
        }}/>
    </div>)}
-   <div className="ends"><span>正常掺混</span><span>最大旁通</span></div>
+   <div className="ends"><span>正常掺混</span><span>封闭热气口</span></div>
    {ej&&<div className="vanes"><span>前段 · 可动矢量板</span><span>后段 · 联动波瓣</span></div>}
    {position&&zero&&areas?<div className="drive-panel">
      <div className="drive-actions">
@@ -135,8 +149,8 @@ function App(){
      <Facts rows={lens==='drive'?[['推杆回缩',(position.ring.x-zero.ring.x).toFixed(2)+' mm'],['蓝板右端内收',(zero.tip.r-position.tip.r).toFixed(2)+' mm'],['波瓣尾缘内收',areas.drop.toFixed(2)+' mm']]:[
       ['波瓣尾缘内收',areas.drop.toFixed(2)+' mm'],['热侧开口投影面积',areas.hot.toFixed(1)+' cm²'],['冷侧开口投影面积',areas.cold.toFixed(1)+' cm²']
      ]}/>
-     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板与波瓣共用左端铰轴，一起向内收。开度表示机构行程。'}</p>
-   </div>:<p>开度表示机构行程。最大旁通时仍保留掺混通道。</p>}
+     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板带动波瓣内收，下板同步下翻。行程到达 100% 时，波瓣贴合后壁，热气转入旁通。'}</p>
+   </div>:<p>百分比表示机构行程。完全内收时，该级热气沿中心管组外侧旁通。</p>}
  </section>
  const toggle=(k:keyof Parts)=>patch({layers:{...l,[k]:!l[k]}})
  function list(keys:(keyof Parts)[]){
@@ -163,6 +177,7 @@ function App(){
    </div>
   </div>
   <aside key={m} aria-label="观察设置"><div className="aside-head"><SlidersHorizontal size={20}/><h2>观察设置</h2></div>
+   {liftControl}
    {bypass}
    {opts&&<Block title="观察位置"><div className={front?'lens lens-front':opts.length===4?'lens':''}><Seq aria="观察位置" values={opts.map(k=>k==='assembly'?(front?'前端总成':rec?'全回路':gas?'全部管路':heat?'尾段总成':opt[k]):opt[k])} chosen={opts.indexOf(lens)} on={j=>look(opts[j])}/></div></Block>}
    {(ej||single||gas&&lens==='connections')&&<Block title="电堆级次"><Seq aria="电堆级次" values={labels} chosen={idx} on={i=>patch({idx:i,lens:lens==='drive'&&i<2?'sector':lens})}/></Block>}
@@ -186,10 +201,12 @@ function App(){
     {service(single||pair||lens==='connections'?[0,1,2,3]:lens==='separator'?[1,2,3,5]:heat?lens==='assembly'?[4,2,1,0,3,5]:[4,2,1,3,5]:[0,1,2,3,4,5])}</section>}
    {heat&&lens==='assembly'&&<Block title="部件显隐">{list(['cells','pipes','tailDuct','nozzle'])}</Block>}
    {rec&&<Block title="部件显隐">{list(['cells','pipes','mix','casing','lines'])}</Block>}
-   {ej&&lens!=='lobes'&&<Block title="部件显隐"><div className="checks">{(lens==='assembly'?['mix','casing','cells']:['mix','pipes','casing']).map((k,j)=><label key={k}><input type="checkbox" checked={l[k as keyof Parts]} onChange={()=>toggle(k as keyof Parts)}/>{lens==='assembly'?['波瓣隔板与热侧内壁','冷侧导流壁与唇口','圆台环形电堆'][j]:[idx>=2?'矢量板与波瓣':'波瓣隔板',idx>=2?'下导流板与套筒':'热侧内壁','冷侧导流壁与唇口'][j]}</label>)}{lens==='assembly'&&idx>=2&&<label><input type="checkbox" checked={l.pipes} onChange={()=>toggle('pipes')}/>中心套筒与管路</label>}</div></Block>}
+   {ej&&lens!=='lobes'&&<Block title="部件显隐"><div className="checks">{(lens==='assembly'?['mix','casing','cells']:['mix','pipes','casing']).map((k,j)=><label key={k}><input type="checkbox" checked={l[k as keyof Parts]} onChange={()=>toggle(k as keyof Parts)}/>{lens==='assembly'?['波瓣隔板与热侧内壁','冷侧导流壁与唇口','圆台环形电堆'][j]:[idx>=2?'矢量板与波瓣':'波瓣隔板',idx>=2?'下导流板与驱动机构':'热侧内壁','冷侧导流壁与唇口'][j]}</label>)}{lens==='assembly'&&idx>=1&&<label><input type="checkbox" checked={l.pipes} onChange={()=>toggle('pipes')}/>{idx===1?'一级回流壁与管路':'中心管路与管夹'}</label>}</div></Block>}
    {(home||front||ej||single||heat)&&<Block title="几何尺寸"><Facts rows={sizeInfo}/></Block>}
   </aside></main>
   {dims&&<Dimensions close={()=>measure(false)}/>}
  </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
+

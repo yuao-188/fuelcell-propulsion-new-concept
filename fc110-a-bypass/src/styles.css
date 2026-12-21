@@ -95,26 +95,26 @@ nav a{font-size:clamp(14px,1.04vw,18px);gap:7px}
 @media(max-width:640px){.app .lens .seq{grid-template-columns:1fr 1fr}.legend{gap:9px}.legend i{width:11px}.bottom .player{gap:0}.bottom .legend{flex-wrap:wrap}.mark{margin-left:0}}
 .app .lens-front .seq{grid-template-columns:repeat(2,minmax(0,1fr))}.lens-front .seq button:first-child{grid-column:1/-1}
 
-.link-title,.bypass .control-row label,.bypass .ends{display:flex;align-items:center;justify-content:space-between}
+.link-title,:is(.bypass,.first-gate) .control-row label,:is(.bypass,.first-gate) .ends{display:flex;align-items:center;justify-content:space-between}
 .link-title h3{margin:0}
 .link-title label{gap:6px;color:#126961;font-size:13px}
 .link-title input{width:16px;height:16px}
-.bypass .control-row{margin-top:10px}
-.bypass output{color:#076d66;font:650 18px/1.2 "Segoe UI",sans-serif}
-.bypass output small{font-size:12px;margin-left:3px}
-.bypass .current{color:#0d6860;font-weight:650}
-.bypass input[type=range]{margin:0;width:100%;height:24px;border:0;appearance:none;background:linear-gradient(90deg,#16817a var(--open),#dce8e8 var(--open)) center/100% 5px no-repeat;display:block;touch-action:pan-y}
-.bypass input[type=range]:focus-visible{outline:2px solid #128379;border-radius:6px}
-.bypass input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:#11776f;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #21847e}
-.bypass input[type=range]::-moz-range-thumb{width:15px;height:15px;background:#11776f;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #21847e}
-.bypass .ends,.bypass p{font-size:12px;color:#57737e;line-height:1.55}
-.bypass p{margin-top:8px}
-@media(max-width:960px){.bypass .control-row{margin-top:5px}.bypass p{margin-top:4px}}
+:is(.bypass,.first-gate) .control-row{margin-top:10px}
+:is(.bypass,.first-gate) output{color:#076d66;font:650 18px/1.2 "Segoe UI",sans-serif}
+:is(.bypass,.first-gate) output small{font-size:12px;margin-left:3px}
+:is(.bypass,.first-gate) .current{color:#0d6860;font-weight:650}
+:is(.bypass,.first-gate) input[type=range]{margin:0;width:100%;height:24px;border:0;appearance:none;background:linear-gradient(90deg,#16817a var(--open),#dce8e8 var(--open)) center/100% 5px no-repeat;display:block;touch-action:pan-y}
+:is(.bypass,.first-gate) input[type=range]:focus-visible{outline:2px solid #128379;border-radius:6px}
+:is(.bypass,.first-gate) input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:#11776f;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #21847e}
+:is(.bypass,.first-gate) input[type=range]::-moz-range-thumb{width:15px;height:15px;background:#11776f;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #21847e}
+:is(.bypass,.first-gate) .ends,:is(.bypass,.first-gate) p{font-size:12px;color:#57737e;line-height:1.55}
+:is(.bypass,.first-gate) p{margin-top:8px}
+@media(max-width:960px){:is(.bypass,.first-gate) .control-row{margin-top:5px}:is(.bypass,.first-gate) p{margin-top:4px}}
 
 .vanes{display:flex;align-items:center;gap:16px;margin-top:11px;font-size:12px;color:#264959}
 .vanes span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .vanes span:before{content:'';width:15px;height:5px;border-radius:2px;background:#187fc1}
-.vanes span+span:before{background:#c14a2d}
+.vanes span+span:before{background:#879bad}
 
 .drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .drive-actions button{background:#f5f9fa;border:1px solid #d7e4e6;padding:8px 5px;font-size:14px;color:#275365}
@@ -127,3 +127,4 @@ nav a{font-size:clamp(14px,1.04vw,18px);gap:7px}
 @media(max-width:650px){.drive-actions{margin:7px 0}.drive-panel dl{display:flex;justify-content:space-between;gap:7px}.drive-panel dl>div{gap:5px;font-size:12px}.drive-panel dl>div+div{margin:0}}
 
 @media(max-width:650px){.drive-panel dl{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:1px}.drive-panel dl>div:first-child{grid-column:1/-1;justify-content:flex-start;gap:10px}.drive-panel dl>div{flex-wrap:wrap;font-size:12px}.drive-panel dt,.drive-panel dd{white-space:nowrap}}
+

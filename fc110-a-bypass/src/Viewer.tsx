@@ -31,18 +31,18 @@ const preset=(s:State)=>{
    if(s.lens==='web')return fit([tail+46,0,0],720,660,[1,.15,.4])
    return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
-   if(s.lens==='drive')return fit([54,84,-9],128,81,[-.075,.16,1])
-   if(s.lens==='sector'&&s.idx>=2)return fit([(pack-hoodLead)/2,ro*.5+24,-13],pack+76,ro+12,[.09,.12,1])
+   if(s.lens==='drive')return fit([77,103,-9],176,114,[-.075,.16,1])
+   if(s.lens==='sector'&&s.idx>=1)return fit([(pack-hoodLead)/2,ro*.5+24,-13],pack+76,ro+12,[.09,.12,1])
    if(s.lens==='sector')return fit([(pack+lead-hoodLead)/2,midR+(s.idx===3?6:1),-4],pack*1.64+hoodLead,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+stages[s.idx].foilLength*.6,r-5,0],244,182,[1,.62,.32])
    if(s.lens==='ring')return fit([(pack+lead-hoodLead)/2,0,s.half?-40:0],680,615,[-1,.26,.55])
    if(s.idx>=2)return fit([start+pack*.37,ro*.5+23,-12],pack+160,ro+28,[.055,.08,1])
-   if(hoodLead)return fit([start+(pack-hoodLead)/2,midR-6,-12],pack+185,ro+44,[.055,.08,1])
+   if(hoodLead)return fit([start+(pack-hoodLead)/2,115,-12],pack+156,ro+34,[.055,.08,1])
    return fit([start+pack/2,midR-9,-12],pack+260,ro+76,[.1,.14,1])
   case 'return':
 
    if(s.lens==='near')return fit([base+76,133,0],336,244,[.06,.085,1])
-   if(s.lens==='split')return fit([stages[0].end+31,128,0],242,187,[.05,.082,1])
+   if(s.lens==='split')return fit([stages[0].end+58,127,0],232,178,[.05,.082,1])
    return fit([base+237,0,-34],640,520,[-.13,.15,1])
   case 'flow':
    if(s.step===1)return fit([base+219,118,0],571,319)
@@ -155,7 +155,7 @@ export default function Viewer({s}:{s:State}){
     const {mode,lens,half,layers:l,idx}=v
     const pair=mode==='pair',single=mode==='single',gasView=mode==='gas',heat=mode==='heat',rec=mode==='return',flow=mode==='flow'
     const installed=mode==='overview'||flow
-    if(mode==='ejector'&&lens==='assembly'&&idx>=2&&l.pipes)cached('bay'+idx+half,()=>bypassBay(idx,half))
+    if(mode==='ejector'&&lens==='assembly'&&idx>=1&&l.pipes)cached('bay'+idx+half,()=>bypassBay(idx,half))
     const special=mode==='ejector'&&lens!=='assembly'
     if(special){
       const key=['mixer',idx,lens==='drive'?'sector':lens,half].join()
@@ -220,7 +220,8 @@ export default function Viewer({s}:{s:State}){
     const update=(g:T.Group)=>{
       if(g.visible&&g.userData.setOpening){
         const i=stages.findIndex(d=>d.start===g.userData.start)
-        if(i>=2)g.userData.setOpening(v.openings[i-2])
+        if(i===1)g.userData.setOpening(v.firstGate)
+        else if(i>=2)g.userData.setOpening(v.openings[i-2])
       }
     }
     for(const u of built.values())update(u.g)
@@ -266,9 +267,9 @@ export default function Viewer({s}:{s:State}){
     const v=active.current
     const mode=old?.mode!==v.mode||old?.idx!==v.idx||old?.lens!==v.lens
     if(mode||old?.packs!==v.packs||old?.transparent!==v.transparent||old?.layers!==v.layers||old?.half!==v.half||old?.traces!==v.traces||old?.step!==v.step||old?.services!==v.services)assembly(v)
-    else if(old?.openings!==v.openings){
+    else if(old?.openings!==v.openings||old?.firstGate!==v.firstGate){
       adjust(v)
-      if(gas&&v.mode==='flow')gas=paths(v)
+      if(gas)gas=paths(v)
     }
     if(mode||v.lens==='wheel'&&old?.layers!==v.layers||v.lens==='connections'&&old?.layers.cells!==v.layers.cells||old?.pose!==v.pose||v.mode==='flow'&&old?.step!==v.step||old?.reset!==v.reset||old?.half!==v.half)orient(v)
     if(v.playing&&gas)time+=delta*.001*v.speed
@@ -289,3 +290,5 @@ export default function Viewer({s}:{s:State}){
  },[])
  return <div className="canvas" ref={host}>{error&&<div className="error">{error}</div>}</div>
 }
+
+

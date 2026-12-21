@@ -94,8 +94,8 @@ function tieRod(length:number){
 // The leaf has a constant meridional section. The thin sliding side lands
 // follow the local circumference as the tips move to a smaller radius.
 function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
-              pivot:Point,length:number,section:(x:number,w:number)=>[number,number],band:'blue'|'red'|'lower'='lower'){
- const segments=band==='red'?44:28,n=band==='lower'?16:40, pos:number[]=[],colors:number[]=[],idx:number[]=[]
+              pivot:Point,length:number,section:(x:number,w:number)=>[number,number],band:'blue'|'lobe'|'lower'='lower'){
+ const segments=band==='lobe'?44:28,n=40, pos:number[]=[],colors:number[]=[],idx:number[]=[]
  const verts:{x:number,r:number,c:number,s:number}[]=[]
  function surface(rows:number,cols:number,f:(u:number,v:number)=>[number,number,number],color:string,flip:boolean){
    const k=verts.length,clr=new T.Color(color)
@@ -115,7 +115,7 @@ function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
    // every angle instead of embedding a square end in the hinge.
    const wave=Math.sin(2*Math.PI*v)
    let low=pivot.x,high=pivot.x+1.99
-   if(band==='red')high=vaneEnd
+   if(band==='lobe')high=vaneEnd
    else for(let i=0;i<16;i++){
      const x=(low+high)/2
      const [lo,hi]=section(x,wave)
@@ -166,18 +166,18 @@ export function installFoil(foil:T.Group,count:number,mid:number,throat:number,g
     return [y-skin,y+skin]
  }
  const blue=leaf(foil,count,'热侧矢量板 · 左端固定铰','#187fc1','#68c5f9',U,vaneEnd,section,'blue')
- const lobes=leaf(foil,count,'冷热隔板 · 24 瓣联动尾缘','#c14a2d','#ff8b67',U,throat,section,'red')
+ const lobes=leaf(foil,count,'冷热隔板 · 24 瓣联动尾缘','#a8b2bb','#e4e9eb',U,throat,section,'lobe')
  return (angle:number)=>{blue(angle);lobes(angle)}
 }
 
 export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:number,throat:number,
-   inner:(x:number)=>number,guide:(x:number,w:number)=>number,half:boolean,sector:boolean){
+   inner:(x:number)=>number,guide:(x:number,w:number)=>number,roof:(x:number,w:number)=>number,half:boolean,sector:boolean){
  const count=sector?1:half?12:24
  const {L,U,len}=motion(mid,0)
  const bottom=leaf(duct,count,'分段旁通板 · 后缘开启','#3b8892','#b3e5dd',L,seam,
-   x=>[inner(x)-2*Math.min(1,(seam-x)/3),inner(x)])
+   x=>[inner(x)-Math.min(2,1.35+.55*(seam-x)),inner(x)])
  const top=installFoil(foil,count,mid,throat,guide)
- const drive=installDrive(duct,count,inner)
+ const drive=installDrive(duct,count,inner,roof)
  const lower=instances(lever(false),'下板铰轴与双耳座',duct,count)
  const upper=instances(lever(true),'矢量板铰轴与双耳座',foil,count)
  const link=instances(tieRod(len),'定长联动杆与锁紧螺母',duct,count)
@@ -201,3 +201,5 @@ export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:numbe
  group.userData.setOpening=setOpening
  setOpening(0)
 }
+
+

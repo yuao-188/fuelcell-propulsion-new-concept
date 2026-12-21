@@ -1,13 +1,12 @@
 import * as T from 'three'
-import {stages,serviceR,splitter,tail} from './design'
+import {stages,splitter} from './design'
 export const rad=Math.PI/180
 export const point=(x:number,r:number,a:number)=>new T.Vector3(x,r*Math.cos(a*rad),-r*Math.sin(a*rad))
 
-// The three off-axis trunks follow the sleeve contraction once the first
-// return is closed. The original first-stage and exchanger fittings stay at R43.
-export const endOffset=43, compactOffset=serviceR-20.5
+// The exposed bundle retains its compact routing and the original take-offs.
+export const endOffset=43,compactOffset=39.5
 const neck=stages[0].end+splitter.seat+2
-export const sleeveBlend={neck,reduced:neck+37,flare:tail+4,wide:tail+18}
+export const runBlend={neck,reduced:neck+37}
 
 // The four through-wall branches are ordered by medium, not by axial station.
 // Every tap is measured from its own stack's front plane. Keep adjacent ferrules clear.

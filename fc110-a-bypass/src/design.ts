@@ -49,8 +49,7 @@ export const stages=layout.map(([,,span,pack,holes,area,n,height,slot],i)=>{
   nominalRi,nominalRo,outerLiftAt:liftAt,outerSlope:slope,outerRise:rise,radialAt,end:x+span,pack,nominal:span,step,netStep,hoodLead,dividerDrop,area,
   holes,outletHoles:holes*2,n,width,height,slot,lead,foilLength,initialMix,throat,mixed,diffuser,outletLand}
 })
-// Sleeve under the two linked hot-gas bypasses. The service lines retain their bores.
-export const serviceR=60
+// Wall thickness at the two ends of the service bundle.
 export const serviceWall=2.4
 export const tail=stages[3].end,heatEnd=tail+100,nozzleX=heatEnd,fairingX=tail+150,end=nozzleX+115
 export const coolingLength=tail-base, stackLength=stages.reduce((s,d)=>s+d.span,0)
@@ -75,6 +74,8 @@ export const packLayers={body:'圆台环形电堆',fairing:'冷侧导流壁',foi
 export type PackLayers=Record<keyof typeof packLayers,boolean>
 export const visiblePack:PackLayers={body:true,fairing:true,foil:true,duct:true}
 export type Openings=[number,number]
-export type State={openings:Openings,sync:boolean,packs:PackLayers[],transparent:boolean,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
+export type State={firstGate:number,openings:Openings,sync:boolean,packs:PackLayers[],transparent:boolean,services:boolean[],mode:Mode,lens:Lens,pose:Pose,idx:number,half:boolean,traces:boolean,layers:Layers,reset:number,playing:boolean,speed:number,step:number}
 export const palette={cold:'#0b82cf',hot:'#ed761f',mix:'#009584',exhaust:'#8656b5',bypass:'#c04948'}
 export const phases=['完整气路','一级自回流','级间掺混与旁通','尾段换热']
+
+

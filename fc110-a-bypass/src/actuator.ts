@@ -4,6 +4,8 @@ import type {motion} from './linkage'
 type Pose=ReturnType<typeof motion>
 type Section=[number,number][]
 const tau=Math.PI*2,pitch=tau/24,R=69.5
+const driveShift=42
+type Roof=(x:number,w:number)=>number
 const blue='#284760',dark='#142d3e',steel='#7494a7',nickel='#c9dbe4',brass='#e39b42',gold='#f8cd87'
 
 // Vertex-coloured batches keep each rigid part to a single draw call.
@@ -103,10 +105,12 @@ function piston(){
  h.axis(5.78,6.38,1.76,steel)
  h.axis(6.38,7.46,1.95,brass,0,0,6)
  h.axis(7.46,7.98,1.53,dark)
- h.axis(7.98,20,1.21,nickel)
+ h.axis(7.98,11.04,1.58,nickel)
+ h.axis(11.04,11.9,1.38,steel)
+ h.axis(11.9,20+driveShift,1.21,nickel)
  return h.finish()
 }
-function cylinder(inner:(x:number)=>number){
+function cylinder(roof:Roof){
  const h=batch()
  // Sliding ram, wiper, gland, screw housing, motor drum and rear cap.
  h.sleeve(63,63.6,1.27,2.1,nickel,32,2.65)
@@ -131,29 +135,60 @@ function cylinder(inner:(x:number)=>number){
    h.axis(70.1,78.95,.25,steel,4.33*c,4.33*s,12)
    h.axis(94.1,94.58,.32,gold,3.23*c,3.23*s,6)
  }
- // Anchor to the cylindrical portion of the fixed guide, x=60..70.
- // Both saddle faces follow the mating surfaces, including across their width.
- const roof=inner(65)-2-R
- function foot(a:number,b:number,w:number,flat:number,r:number,offset:number){
-   const p:Section=[[-w,flat],[w,flat]]
-   for(let j=0;j<=20;j++){
-     const z=w*(1-j*.1)
-     p.push([z,Math.sqrt(r*r-z*z)-offset])
-   }
-   const seat=new T.ExtrudeGeometry(h.outline(p),{depth:b-a,bevelEnabled:false})
-   seat.rotateY(Math.PI/2)
-   h.put(seat,steel,a)
+ // The moved motor is mounted under the smooth aft guide. Cut the
+ // upper shoe to the actual x-dependent seat instead of the old cylinder.
+ const start=60.4,end=69.7,width=4.5
+ const high=(x:number,z:number)=>{
+   const r=roof(x+driveShift,0)
+   const w=-Math.sin(24*Math.asin(z/r))
+   return Math.sqrt(roof(x+driveShift,w)**2-z*z)-R
  }
- foot(60.4,69.7,4.5,roof-1.6,R+roof,R)
- foot(66.5,70.1,2.87,5.74,4.75,0)
- const leg:Section=[[61,roof-1.6],[69.23,roof-1.6],[69.88,5.74],[66.69,5.74]]
- const slot:Section=[[63.45,roof-4.12],[67.72,roof-4.12],[68.44,10.36],[67.56,10.36]]
+ const low=(x:number)=>high(x,0)-1.8
+ const corners:number[]=[]
+ type Pt=[number,number,number]
+ function quad(a:Pt,b:Pt,c:Pt,d:Pt){
+   corners.push(...a,...b,...c,...a,...c,...d)
+ }
+ function shoe(i:number,j:number,top:boolean):Pt{
+   const x=start+(end-start)*i/16,z=width*(j/6-1)
+   return [x,top?high(x,z):low(x),z]
+ }
+ for(let i=0;i<16;i++){
+   for(let j=0;j<12;j++){
+     quad(shoe(i,j,true),shoe(i,j+1,true),shoe(i+1,j+1,true),shoe(i+1,j,true))
+     quad(shoe(i,j,false),shoe(i+1,j,false),shoe(i+1,j+1,false),shoe(i,j+1,false))
+   }
+   for(const j of [0,12])
+     quad(shoe(i,j,false),shoe(i,j,true),shoe(i+1,j,true),shoe(i+1,j,false))
+ }
+ for(const i of [0,16])for(let j=0;j<12;j++)
+   quad(shoe(i,j,false),shoe(i,j+1,false),shoe(i,j+1,true),shoe(i,j,true))
+ const pad=new T.BufferGeometry()
+ pad.setAttribute('position',new T.Float32BufferAttribute(corners,3))
+ pad.computeVertexNormals();h.put(pad,steel)
+ const cradle:Section=[[-2.87,5.74],[2.87,5.74]]
+ for(let j=0;j<=20;j++){
+   const z=2.87*(1-j*.1)
+   cradle.push([z,Math.sqrt(4.75**2-z*z)])
+ }
+ const seat=new T.ExtrudeGeometry(h.outline(cradle),{depth:3.6,bevelEnabled:false})
+ h.put(seat.rotateY(Math.PI/2),steel,66.5)
+ const leg:Section=Array.from({length:15},(_,i)=>{
+   const x=start+(end-start)*(1+i)/16
+   return [x,low(x)]
+ })
+ leg.push([69.88,5.74],[66.69,5.74])
+ const slot:Section=[[63.45,low(63.45)-2.65],[67.72,low(67.72)-2.65],[68.44,10.36],[67.56,10.36]]
  h.plate(leg,0,2.45,nickel,[slot])
  for(const side of [-1,1]){
    for(const x of [62.02,68.08]){
-     const y=roof-1.6
-     h.put(new T.CylinderGeometry(1.1,1.1,.27,16),dark,x,y-.135,side*2.94)
-     h.put(new T.CylinderGeometry(.85,.85,.76,6),gold,x,y-.65,side*2.94)
+     const y=low(x)
+     const slope=(low(x+.1)-low(x-.1))/.2
+     const tilt=Math.atan(slope)
+     const stud=(r:number,t:number,d:number,n:number,c:string)=>
+       h.put(new T.CylinderGeometry(r,r,t,n).rotateZ(tilt),c,x+Math.sin(tilt)*d,y-Math.cos(tilt)*d,side*2.94)
+     stud(1.1,.27,.135,16,dark)
+     stud(.85,.76,.65,6,gold)
    }
    h.pin(68.29,7.5,side*1.34,1,.23,steel)
    h.pin(68.29,7.5,side*1.6,.73,.29,brass,6)
@@ -161,7 +196,7 @@ function cylinder(inner:(x:number)=>number){
  return h.finish()
 }
 
-export function installDrive(parent:T.Group,count:number,inner:(x:number)=>number){
+export function installDrive(parent:T.Group,count:number,inner:(x:number)=>number,roof:Roof){
  const material=new T.MeshStandardMaterial({vertexColors:true,metalness:.62,roughness:.29,side:T.DoubleSide})
  material.userData.keepColor=true
  function array(geo:T.BufferGeometry,title:string,step=1){
@@ -178,8 +213,8 @@ export function installDrive(parent:T.Group,count:number,inner:(x:number)=>numbe
  const fork=array(clevis(),'同步环前叉与销轴')
  const rocker=array(link(),'同步环短连杆 · 21 mm')
  const ram=array(piston(),'直线推杆与锁紧螺母',8)
- const fixed=array(cylinder(inner),'电动作动器与导流壁吊架',8)
- fixed(0,R)
+ const fixed=array(cylinder(roof),'电动作动器与导流壁吊架',8)
+ fixed(driveShift,R)
  const rail=new T.Mesh(annulus(count),material)
  rail.name='轴向滑移同步环';parent.add(rail)
  return ({pickup:p,ring:q,a}:Pose)=>{

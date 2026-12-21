@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {headers,headersFor,nozzleR,keyDepth} from './headers'
-import {base,stages,tail,compressor,serviceR,serviceWall,splitter} from './design'
-import {sleeve,point as P,ports,rails,railsFor,rad,compactOffset,endOffset,sleeveBlend} from './penetrations'
+import {base,stages,tail,compressor,splitter} from './design'
+import {sleeve,point as P,ports,rails,railsFor,rad,compactOffset,endOffset,runBlend} from './penetrations'
 
 export const lineColors=[...headers.map(t=>t.color),'#7557bd','#4d789e']
 export const lineNames=[...headers.map(t=>t.name),'液氢预热','独立排水']
-// The same coordinates are used to drill the centerbody and the short exhaust duct.
+// Header and outlet stations shared by the gas system and the short tail fairing.
 export const coreExits=[{x:tail+25,a:14,h:5.8},{x:tail+132,a:158,h:9.2}]
 export const inletPorts=[{x:tail+66,a:15,h:6.6}]
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
@@ -94,14 +94,14 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false,bounded=
    }
  }
  // Support each interstage run at a clear station between branch groups.
- // The cathode coupling is bored through. Each service clamp has its own
- // curved foot against the inner surface of the reduced service barrel.
+ // The bored air coupling carries three inward-facing saddles. Nothing
+ // projects from a pipe into the open space formerly occupied by the shell.
  const joints=stages.slice(1).flatMap((st,j)=>includes(j)&&includes(j+1)?[st.start+st.pack*.55]:[])
  function fittings(k:number,x:number){
    const {theta:a,size}=rails[k],r=compactOffset
    if(!k){
      for(const [u,v,r0,r1,c] of [
-       [-6.5,-.65,18,19.8,steel],[-.65,.65,18,20.1,deep],[.65,6.5,18,19.8,steel],
+       [-6.5,-2.55,18,19.8,steel],[-2.55,2.55,18,20.1,deep],[2.55,6.5,18,19.8,steel],
        [-5,-3.8,19.8,20.65,polish],[3.8,5,19.8,20.65,polish]
      ] as const)parts[k].add(sleeve(x+u,x+v,r0,r1,[],cut,mat(c,.78),'阴极主管接头与密封带'))
      return
@@ -114,38 +114,28 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false,bounded=
      const clip=sleeve(x+u,x+v,ri,ro,[],false,mat(c,.71),'管路鞍形卡箍')
      clip.position.copy(P(0,r,a));parts[k].add(clip)
    }
-   // Extrude a saddle with both mating radii instead of extending a
-   // support pin through the pipe. Local coordinates are axial/radial.
-   const innerR=serviceR-serviceWall, pad=innerR-3.5
-   const bracket=(start:number,end:number,width:number,foot:boolean)=>{
-     const shape=new T.Shape()
-     for(let j=0;j<=18;j++){
-       const u=j/9-1,z=u*width
-       const y=foot?pad:r+Math.sqrt((size+1.9)**2-z*z)
-       if(!j)shape.moveTo(y,z);else shape.lineTo(y,z)
-     }
-     for(let j=18;j>=0;j--){
-       const z=(j/9-1)*width
-       shape.lineTo(foot?Math.sqrt(innerR**2-z*z):pad,z)
-     }
-     shape.closePath()
-     const g=new T.ExtrudeGeometry(shape,{depth:end-start,bevelEnabled:false})
-     g.applyMatrix4(new T.Matrix4().makeBasis(Y,Z,X)).rotateX(-a*rad).translate(x+start,0,0)
-     g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i))
-     add(g,foot?deep:steel)
+   // Cut the standoff to the two clamp radii. The centre shoe sits
+   // on the Ø40.2 band, its outer end on the inner arc of the line clip.
+   const shape=new T.Shape()
+   for(let j=0;j<=18;j++){
+     const z=(j/9-1)*2.85,y=Math.sqrt(20.1**2-z*z)
+     if(!j)shape.moveTo(y,z);else shape.lineTo(y,z)
    }
-   bracket(-2.55,2.55,2.85,false)
-   bracket(-7,7,4.7,true)
-   for(const side of [-1,1]){
-     stem(x+side*4.95,a,pad-.45,pad,1.85,polish,16)
-     stem(x+side*4.95,a,pad-1.77,pad-.45,1.48,steel,6)
+   for(let j=18;j>=0;j--){
+     const z=(j/9-1)*2.85
+     shape.lineTo(r-Math.sqrt((size+1.9)**2-z*z),z)
    }
+   shape.closePath()
+   const g=new T.ExtrudeGeometry(shape,{depth:5.1,bevelEnabled:false})
+   g.applyMatrix4(new T.Matrix4().makeBasis(Y,Z,X)).rotateX(-a*rad).translate(x-2.55,0,0)
+   g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i))
+   add(g,steel)
  }
  // Sweep the bored tubes through true, tangent S-bends. The end axes
  // match the fixed injector and drums without moving any stack take-offs.
  function mainRun(k:number,from:number,to:number,c:string){
    const {theta:a,size}=rails[k],ri=size-.66,material=mat(c)
-   const {neck,reduced}=sleeveBlend
+   const {neck,reduced}=runBlend
    const outStart=tail-6,outEnd=tail+[0,31,9,28][k]
    const holes=taps(k).map(p=>({...p,a:180}))
    const straight=(start:number,end:number,r:number)=>{
@@ -215,15 +205,20 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false,bounded=
        parts[k].add(cuff)
      }else stem(x,a,17.7,21.5,t.bore+2,deep)
      ferrule(P(x,54-shift,a),ve(a),t.bore,i?.9:1.02)
-     // Every sealed feedthrough shares the local centre-body wall datum.
-     const barrel=i?serviceR:x>s.x+s.span/2?splitter.barrelR:70
-     stem(x,a,transition,barrel-4,t.bore,color,20,nozzleR)
-     stem(x,a,barrel-4.3,barrel+.45,t.bore+.94,steel)
-     stem(x,a,barrel-5.9,barrel-3.7,t.bore+1.7,deep)
-     stem(x,a,barrel+.05,barrel+1.35,t.bore+1.85,polish)
+     // Only the first stack still has a through-wall gland. Exposed
+     // branches taper directly from the tube union into the plate socket.
      const seat=rootR-(i===0?2.8:1.8)
-     stem(x,a,barrel+1.35,seat,nozzleR,color)
-     if(i===0){
+     if(i){
+       stem(x,a,transition,transition+5,t.bore,color,20,nozzleR)
+       stem(x,a,transition+5,seat,nozzleR,color)
+       stem(x,a,seat-.9,seat,nozzleR+.78,deep,24)
+     }else{
+       const barrel=x>s.x+s.span/2?splitter.barrelR:70
+       stem(x,a,transition,barrel-4,t.bore,color,20,nozzleR)
+       stem(x,a,barrel-4.3,barrel+.45,t.bore+.94,steel)
+       stem(x,a,barrel-5.9,barrel-3.7,t.bore+1.7,deep)
+       stem(x,a,barrel+.05,barrel+1.35,t.bore+1.85,polish)
+       stem(x,a,barrel+1.35,seat,nozzleR,color)
        ferrule(P(x,(barrel+1.35+seat)/2,a),ve(a),nozzleR,1.1)
        // A gland spans the 2 mm tapered return sleeve below the stack.
        stem(x,a,seat,rootR-.50,t.bore+.88,steel,32)
@@ -310,7 +305,7 @@ export function circuit(half:boolean,only=-1,last=only,wholeRings=false,bounded=
    shaft(tail+37,tail+42,43,feedAngle,7.62,steel,22,4)
    ferrule(P(tail+13,43,feedAngle),X,4.1,1.1)
 
-   // Knockout drums sit entirely inside the centerbody. Their two liquid
+   // The exposed knockout drums precede the short tail fairing. Their liquid
    // outlets and the normally closed anode purge terminate on separate unions.
    function pot(dx:number,r:number,a:number,size:number,k:number){
      id=k

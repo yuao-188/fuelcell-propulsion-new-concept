@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {splitter,stages} from './design'
+import {splitter} from './design'
+import {firstSeat as seat} from './firstGate'
 
 type P=[number,number]
-const PI=Math.PI,TAU=2*PI, {gap,noseR,skinR,turnDepth,seat,barrelR}=splitter
+const PI=Math.PI,TAU=2*PI, {gap,noseR,skinR,turnDepth,barrelR}=splitter
 const arc=(n:number,f:(t:number)=>P)=>Array.from({length:n+1},(_,j)=>f(j/n))
-const smooth=(t:number)=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
 
 // Axial stations use the first stack outlet as x=0.
 export function createSplitter(half:boolean,sector=false){
@@ -16,7 +16,7 @@ export function createSplitter(half:boolean,sector=false){
    return m
  }
  // Match the angular samples of the fixed hot-side wall at the joint.
- const span=sector?PI/144:half?PI:TAU
+ const span=sector?PI/12:half?PI:TAU
  const segments=sector?48:half?240:480
  const basis=new T.Matrix4().makeBasis(new T.Vector3(0,0,1),new T.Vector3(1,0,0),new T.Vector3(0,1,0))
  function surface(name:string,path:P[],color:string,cut:string){
@@ -51,21 +51,5 @@ export function createSplitter(half:boolean,sector=false){
    ...rear.slice(1),...fillet.slice(1),[seat,r1]
  ],'#456679','#90b1c0')
 
- // Match the rear wall at both roots, then close against the stack bore.
- // The shallow aft relief keeps the two skins apart until the end face.
- const d=stages[1],land=d.pack,topR=stages[0].ri
- const transition=(depth:number)=>{
-   const r=topR-depth
-   const k=back.findIndex(([_,y])=>y<r)
-   const p=back[k-1],q=back[k]
-   const start=p[0]+(q[0]-p[0])*(p[1]-r)/(p[1]-q[1])
-   return arc(84,t=>{
-     const x=start+(land-start)*t
-     const relief=.6*smooth((land-x)/12)
-     return [x,r+(d.frontRi-topR-relief)*smooth(t/.8)]
-   })
- }
- const heel=back.filter(p=>p[1]>topR-1.6&&p[1]<topR).reverse()
- surface('回弯后座与二级过渡壁',[...transition(0),...transition(1.6).reverse(),...heel],'#637c90','#d3e0e4')
  return root
 }
