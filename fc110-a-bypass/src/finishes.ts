@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import {tail} from './design';
 import { createEngineeringMaterials } from './materials';
 
 function surface(mesh:THREE.Mesh, material:THREE.MeshStandardMaterial) {
@@ -50,6 +49,7 @@ function reflectedStudio(renderer:THREE.WebGLRenderer, economy:boolean) {
 export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, compact:boolean, economy:boolean) {
   const finishes = createEngineeringMaterials(renderer);
   const environment = reflectedStudio(renderer,economy);
+  scene.background = new THREE.Color(0xffffff);
   scene.environment = environment.texture;
   scene.environmentIntensity = .95;
   scene.add(new THREE.HemisphereLight('#edf5ff','#57636e',.38));
@@ -64,30 +64,6 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
   const size = Math.min(renderer.capabilities.maxTextureSize, compact?1024:2048);
   key.shadow.mapSize.set(size,size);
   key.shadow.bias = -.00014;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000,7000),
-    new THREE.ShadowMaterial({color:'#344656', opacity:.19,depthWrite:false}));
-  floor.rotation.x = -Math.PI/2;
-  floor.position.set(tail/2,-641,0);
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  // A broad contact shadow is sufficient for the software path. Its transparency
-  // fades to zero at the boundary, so the cylinder remains grounded when orbiting.
-  const shadeCanvas = document.createElement('canvas');
-  shadeCanvas.width = shadeCanvas.height = 128;
-  const ctx = shadeCanvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(64,64,1,64,64,64);
-  grad.addColorStop(0,'rgba(52,70,86,.22)');
-  grad.addColorStop(.58,'rgba(52,70,86,.13)');
-  grad.addColorStop(1,'rgba(52,70,86,0)');
-  ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
-  const contactMap=new THREE.CanvasTexture(shadeCanvas);
-  contactMap.colorSpace=THREE.SRGBColorSpace;
-  const contact=new THREE.Mesh(new THREE.PlaneGeometry(tail+320,800),
-    new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false,toneMapped:false}));
-  contact.rotation.x=-Math.PI/2;contact.position.copy(floor.position);
-  contact.visible=false;scene.add(contact);
-
   const applied = new Set<THREE.Material>();
   function useEconomy() {
     if(economy)return;
@@ -137,8 +113,7 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
     });
   }
 
-  function frameLighting(target:number[], span:number, showFloor:boolean) {
-    floor.visible = showFloor && !economy; contact.visible = showFloor && economy;
+  function frameLighting(target:number[], span:number) {
     const centre = new THREE.Vector3().fromArray(target);
     const lightPositions = [
       [key,-.50,1,.80], [fill,.70,.42,-.90], [rim,.68,1,-.84],
@@ -157,7 +132,7 @@ export function createStudio(renderer:THREE.WebGLRenderer, scene:THREE.Scene, co
     key.shadow.normalBias = span*.00025;
   }
   return { finishGroup, frameLighting, useEconomy, dispose() {
-    contactMap.dispose(); key.shadow.dispose();
+    key.shadow.dispose();
     environment.dispose();
     finishes.dispose();
   } };

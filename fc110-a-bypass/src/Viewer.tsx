@@ -135,7 +135,7 @@ export default function Viewer({s}:{s:State}){
    camera.up.set(0,1,0)
    camera.position.copy(target).addScaledVector(new T.Vector3().fromArray(dir).normalize(),p.width*2.6)
    camera.zoom=1;camera.lookAt(target);controls.target.copy(target)
-   controls.update();resize();studio.frameLighting(p.target,p.width,v.mode==='overview');changed=true
+   controls.update();resize();studio.frameLighting(p.target,p.width);changed=true
   }
   const built=new Map<string,ReturnType<typeof buildModule>>()
   const cache=new Map<string,T.Group>()
@@ -144,13 +144,11 @@ export default function Viewer({s}:{s:State}){
     if(!g){g=build();cache.set(key,g);aft.add(g)}
     g.visible=true;return g
   }
-  const grid=new T.GridHelper(6550,90,'#a6bac3','#adbec6')
-  grid.material.transparent=true;grid.material.opacity=.19;grid.position.set(tail*.5,-644,0);scene.add(grid)
   let gas:ReturnType<typeof paths>|undefined
   function assembly(v:State){
     for(const u of built.values())u.g.visible=false
     for(const a of cache.values())a.visible=false
-    grid.visible=v.mode==='overview';updateFront(v)
+    updateFront(v)
     gas=undefined;pen.clearRect(0,0,trace.width,trace.height)
     const {mode,lens,half,layers:l,idx}=v
     const pair=mode==='pair',single=mode==='single',gasView=mode==='gas',heat=mode==='heat',rec=mode==='return',flow=mode==='flow'
