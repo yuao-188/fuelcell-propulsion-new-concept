@@ -38,7 +38,7 @@ function contactX(sign:number,inside:boolean){
 }
 const lipTop=contactX(-1,false),lipUnder=contactX(-1,true)
 const aftTop=contactX(1,false),aftUnder=contactX(1,true)
-export function firstEdge(percent:number){return swing(firstSeat,root,-stroke*clip(percent/100))}
+export function firstEdge(percent:number,underside=false){return swing(firstSeat,root-(underside?2:0),-stroke*clip(percent/100))}
 export function firstWall(x:number,percent:number,_w=0){
  if(x<=firstSeat)return root
  if(x>=aftTop)return fixed(x)

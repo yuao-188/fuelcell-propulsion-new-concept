@@ -3,7 +3,8 @@ import {State,stages,base,tail,end,palette} from './design'
 import {slotField} from './plateFields'
 import {returnMid} from './assembly'
 import {dividerAt,foilEdge,hotWall,leafTop,mixerDims,moveTip,profile} from './mixer'
-import {firstEdge} from './firstGate'
+import {firstEdge,firstSeat} from './firstGate'
+import {flowRouting} from './routing'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
 const lerp=(a:number,b:number,u:number)=>a+u*(b-a)
@@ -28,7 +29,7 @@ function passage(i:number,target:number){
 }
 // The last daughter passage is aligned to the gap between the R81
 // collector and the R96 exchanger hoop. Keep its location stable as the
-// two bypass gates move, and keep the merge ahead of the first tube bank.
+// three bypass gates move, and keep the merge ahead of the first tube bank.
 function slotRoutes(){
  const returned=passage(0,128)
  const onward=stages.map((_,i)=>{
@@ -47,16 +48,30 @@ function bezier(a:Pt,b:Pt,c:Pt,d:Pt){
 }
 // Downstream of the short first-stage return housing, bypass gas travels
 // between exposed service pipes and the stack bore, below both linkages.
-function bypassRuns(openings:State['openings'],onward:ReturnType<typeof passage>[]){
+function bypassRuns(route:ReturnType<typeof flowRouting>,onward:ReturnType<typeof passage>[],local:boolean,tailOnly:boolean){
  const branches:Pt[][]=[]
  const r=60
- for(const [k,value] of openings.entries()){
-   if(!value)continue
-   const i=k+2,d=mixerDims(i)
+ // The raised shoe exposes the back of the fixed lip. Pass between the two
+ // edges, turn around the outside of the return bend and join the common run.
+ if(route.bypass[0]){
+   const x=stages[0].end,y=onward[0].outlet
+   const g=(firstSeat+firstEdge(route.gates[0],true).x)/2
+   const top=firstEdge(0).r,under=firstEdge(0,true).r
+   const entry=bezier([0,y],[g*.55,y],[g,lerp(y,top,.55)],[g,top])
+   const turn=bezier([g,under],[g+6,under],[39,124],[42,117])
+   const outlet=bezier([42,117],[51,96],[55,r],[85,r])
+   branches.push([...entry,...turn,...outlet.slice(1)].map(([u,v])=>[x+u,v]))
+ }
+ if(local){
+   if(branches.length)branches[0].push([stages[1].x,r])
+   return branches
+ }
+ for(let k=1;k<route.gates.length;k++){
+   if(!route.bypass[k])continue
+   const value=route.gates[k],i=k+1,d=mixerDims(i)
    const tip=moveTip(i,value),lip=moveTip(i,0)
    const roof=(x:number)=>hotWall(d,x,value)-(2-.8*ease((x-d.mixed)/d.diffuser))*Math.min(1,(x-lip.x)/5)
-   // Approach the opening beyond the forward leaf and under the new
-   // smooth back wall. Even at the stop some hot gas can keep mixing.
+   // Follow the gap between the moving leaf and the fixed diffuser.
    const neck=samples(32,t=>{
      const x=lerp(lip.x,tip.x,t)
      return [x,lerp(leafTop(d,x,value),roof(x),.36)]
@@ -71,11 +86,11 @@ function bypassRuns(openings:State['openings'],onward:ReturnType<typeof passage>
    branches.push([...entry,...neck.slice(1),...out.slice(1)].map(([x,y])=>[d.start+x,y]))
  }
  if(!branches.length)return branches
- const x0=branches[0].at(-1)![0]
+ const x0=tailOnly?tail-90:branches[0].at(-1)![0]
  const run=samples(60,t=>[lerp(x0,tail-4,t),r])
  const last=onward[3].outlet
  const join=bezier([tail-4,r],[tail+8,r],[tail+5,last],[tail+14,last])
- return [...branches,[...run,...join.slice(1)]]
+ return [...(tailOnly?[]:branches),[...run,...join.slice(1)]]
 }
 export function paths(s:State){
  const lines:{points:T.Vector3[],color:string,xy:number[][],distance:number[]}[]=[]
@@ -91,12 +106,13 @@ export function paths(s:State){
    lines.push({color,points,distance,xy:[]})
   }
  }
+ const route=flowRouting(s)
  const local=s.mode==='return'||s.step===1
  const {cold,hot,mix,exhaust,bypass}=palette
  const {returned,onward}=slots??=slotRoutes()
  if(s.step!==3){
   const first=stages[0],a=first.end
-  if(s.step!==2){
+  if(route.returning&&s.step!==2){
    const d=mixerDims(0),p=profile(d,d.lead)
    const low=returnMid(d.lead), high=(p.inner+p.divider-d.splitterHalf)/2
    line(hot,[[a,returned.outlet],[a+9,126],[a+15,120],[a+19,111],[a+20,102],[a+18,94],[a+12,86],[a,returnMid(a-base)],
@@ -110,10 +126,10 @@ export function paths(s:State){
     }),
     ...samples(32,t=>[base+d.lead-27*Math.sin(t*Math.PI),lerp(low,high,.5-.5*Math.cos(t*Math.PI))])])
   }
-  for(let i=0;i<(local?2:4);i++){
+  for(let i=s.step===2?1:0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
-    const opening=i===1?s.firstGate:i>=2?s.openings[i-2]:0
-    // All four inlets retain a hot and a cold stream at full stroke.
+    const opening=route.gates[i-1]??0
+    const mixed=route.mixed[i],inletGas=mixed?mix:cold
     // The section plane passes through the valley of each moving foil.
     const edge=d.variable?foilEdge(d,opening,-1):{x:d.throat,r:d.split}
     const length=edge.x-d.lead
@@ -133,18 +149,20 @@ export function paths(s:State){
     const inlet=track[0][1],run=prev?prev.span*.86:118
     const approach=(dx:number)=>inlet+(prev?prev.outerAt(prev.span-dx)-prev.ro:dx*.028)
     line(cold,[[x-run,approach(run)],[x-48,approach(48)],[x-14,approach(14)],...track],true)
-    if(prev)upstream[0][1]=onward[i-1].outlet
-    line(hot,upstream,true)
+    if(mixed){
+      if(prev)upstream[0][1]=onward[i-1].outlet
+      line(hot,upstream,true)
+    }
     const last=local&&i===1
     const floor=floorAt(edge.x),gap=profile(d,edge.x).outer-floor
-    for(const stream of [track,upstream]){
+    for(const stream of mixed?[track,upstream]:[track]){
       const part=(stream.at(-1)![1]-floor)/gap
-      line(mix,samples(30,t=>{
+      line(inletGas,samples(30,t=>{
         const u=lerp(edge.x,d.mixed,t)
         return [d.start+u,lerp(floorAt(u),profile(d,u).outer,lerp(part,.5,ease(t)))]
       }),true)
     }
-    const channels=i||s.step===2?[onward[i]]:[returned,onward[i]]
+    const channels=i===0&&route.returning?[returned,onward[0]]:[onward[i]]
     for(const {points,fraction} of channels){
       const path=samples(40,t=>{
         const u=d.mixed+t*(d.pack-d.mixed)
@@ -157,7 +175,7 @@ export function paths(s:State){
         path.push(...points.slice(1,k),joint)
         line(hot,[joint,...points.slice(k)],true)
       }
-      line(mix,path,true)
+      line(inletGas,path,true)
     }
   }
  }
@@ -166,9 +184,9 @@ export function paths(s:State){
   if(s.step!==2){
    line(hot,[[tail,r],[tail+14,r],[tail+36,r],[tail+68,r]],true)
    line(exhaust,[[tail+68,r],[tail+81,r],[tail+144,124],[end-3,128],[end+52,119]])
-  }else if(s.openings.some(Boolean))line(hot,[[tail,r],[tail+14,r]],true)
-  for(const branch of bypassRuns(s.openings,onward))line(bypass,branch,true)
+  }else if(route.bypass.some(Boolean))line(hot,[[tail,r],[tail+14,r]],true)
  }
+ for(const branch of bypassRuns(route,onward,local,s.step===3))line(bypass,branch,true)
  return {
   project(camera:T.Camera,w:number,h:number){
    for(const l of lines)l.xy=l.points.map(pt=>{const p=pt.clone().project(camera);return [(1+p.x)*w/2,(1-p.y)*h/2]})

@@ -6,6 +6,7 @@ import {vaneEnd,motion} from './linkage'
 import {firstEdge,firstReach} from './firstGate'
 import {mixerDims,edgeAreas} from './mixer'
 import Flow from './Flow'
+import {flowRouting} from './routing'
 import Circuit from './Circuit'
 import {lineColors,lineNames} from './circuit3d'
 import Projection from './Projection'
@@ -15,8 +16,11 @@ import './styles.css'
 const tabs=[
  ['overview','整机总览',Box],['front','推进与增压',Fan],['pair','一级与二级电堆',Layers],['single','单级电堆与气路',Cylinder],['return','一级自回流',RefreshCw],['ejector','波瓣引射器',Waypoints],['gas','反应气管路',Network],['heat','尾段换热器',ScanLine],['flow','气流演示',Wind]
 ] as const
+const flowPreset=()=>/^#flow-(first|bypass)(-map)?$/.exec(location.hash)
+const diagramView=()=>!flowPreset()||location.hash.endsWith('-map')
 function address():Mode{
  const id=location.hash.slice(1)
+ if(flowPreset())return 'flow'
  if(id==='compressor'||id==='buffer'||id==='motor')return 'front'
  if(id==='splitter'||id==='return-near')return 'return'
  if(/^(?:drive(?:-[34])?|actuator)$/.test(id))return 'ejector'
@@ -48,6 +52,12 @@ function openView(prev?:State):State{
    s.openings=[...prev.openings]
    s.sync=prev.sync
  }
+ const preset=flowPreset()
+ if(preset){
+   s.firstGate=100
+   s.sync=preset[1]==='bypass'
+   s.openings=s.sync?[100,100]:[0,0]
+ }
  if(s.mode==='ejector'&&location.hash.endsWith('-max')){
    if(s.idx===1)s.firstGate=100
    else if(s.sync)s.openings=[100,100]
@@ -78,16 +88,16 @@ function Dimensions({close}:{close:()=>void}){
  <table><thead><tr>{['级次','入口数','出口数','入口宽','出口宽','整级面积 cm²'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
  <p>模型在堆长中点布置分流脊。每条入口流道分为两条等宽出口流道，孔宽由方案 C 的有效流通面积、片数和中径孔高折算。</p>
- <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口。固定回弯壁与活动壳在上缘分开。活动壳前缘到后铰轴的轴向距离为 {firstReach} mm，连杆上端铰接在壳体背面。同步环带动壳体绕后轴外摆，缩小通往二级的热气口。</p>
+ <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。正常掺混时，部分热气沿中心体返回一级入口，其余送至二级。固定回弯壁与活动壳在上缘分开。活动壳前缘到后铰轴的轴向距离为 {firstReach} mm，连杆上端铰接在壳体背面。活动壳外摆时，固定唇后方的开口通向中心旁通道。演示中，一级外扩到 100% 时，热气全部经旁通道排向尾段，自回流和送往二级的支路同时关闭。</p>
  <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的蓝板与灰色波瓣刚性连接，共用堆面上的前铰轴。初始位置下，两级蓝板均长 {vaneEnd} mm，灰色波瓣分别长 {stages[2].throat-vaneEnd} mm 和 {stages[3].throat-vaneEnd} mm。两组隔板的轴向总长分别为 {stages[2].foilLength} mm 和 {stages[3].foilLength} mm。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
- <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。长导流板向下翻转，在它与后方弧面之间打开旁通通道。最大行程时波瓣与后壁仍有间隙。中心套筒在一级回弯处终止，旁通气沿管组外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
+ <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。长导流板向下翻转，在它与后方弧面之间打开旁通通道。演示按理想分流显示，行程达到 100% 时热气全部旁通，忽略波瓣与后壁间隙的漏流。中心套筒在一级回弯处终止，旁通气沿管组外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
  <h3>尾缘开口面积</h3><p>在波瓣尾缘的各个周向位置，分别取外壁至尾缘、尾缘至下游导流壁的开口。尾缘移到导流壁前方时，按后壁前缘半径计算热侧开口。将各处开口，投影到垂直于发动机轴线的平面后累加。显示值为几何毛面积，未扣除零件的局部遮挡。开度表示机构行程，实际流量还取决于压差与流阻。</p>
  <h3>前后端组件</h3><p>风扇 Φ{fanD}，空气经电机两端的通风窗进入一级堆前的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
  </article></div>
 }
 const bays=['二级至三级','三级至四级']
 function App(){
- const [s,set]=useState(()=>openView()), [projection,project]=useState(location.hash==='#projection'),[flat,diagram]=useState(true)
+ const [s,set]=useState(()=>openView()), [projection,project]=useState(location.hash==='#projection'),[flat,diagram]=useState(diagramView)
  const [large,expand]=useState(false),[dims,measure]=useState(false)
  const [lastBay,remember]=useState(0),[demo,animate]=useState(false)
  const patch=(change:Partial<State>)=>set(old=>({...old,...change}))
@@ -95,9 +105,13 @@ function App(){
  const home=m==='overview',front=m==='front',pair=m==='pair',rec=m==='return',single=m==='single',flow=m==='flow',ej=m==='ejector',gas=m==='gas',heat=m==='heat'
  const flatFlow=flow&&flat,projected=home&&projection,view3D=!flatFlow&&!projected&&lens!=='diagram'
  const d=stages[idx],opts=lenses[m]
- const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':idx===1&&lens!=='lobes'?'一级至二级 · 外扩导流壳':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:phases[s.step]}
+ const route=flowRouting(s)
+ const stepName=(i:number)=>i===1&&!route.returning?'一级直排':phases[i]
+ const firstRoute=!route.returning?'一级热气全部旁通，不回流、不进二级。':
+   route.bypass[0]?'一级热气分为自回流、送二级和旁通三路。':'一级热气部分自回流，其余送二级。'
+ const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?(route.returning?'一级自回流通道':'一级直排通道'):opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':idx===1&&lens!=='lobes'?'一级至二级 · 外扩导流壳':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:stepName(s.step)}
  useEffect(()=>{
-   function change(){set(prev=>openView(prev));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
+   function change(){set(prev=>openView(prev));project(location.hash==='#projection');diagram(diagramView());expand(false);measure(false)}
    function key(e:KeyboardEvent){if(e.key==='Escape'){measure(false);expand(false)}}
    window.addEventListener('hashchange',change);window.addEventListener('keydown',key)
    return ()=>{window.removeEventListener('hashchange',change);window.removeEventListener('keydown',key)}
@@ -134,7 +148,8 @@ function App(){
    <div className="link-title"><h3>一级至二级 · 外扩壳</h3><output>{s.firstGate}<small>%</small></output></div>
    <input id="firstGate" type="range" aria-label="一级出口外扩行程" min={0} max={100} step={1} value={s.firstGate}
      style={{'--open':s.firstGate+'%'} as React.CSSProperties} onChange={e=>{animate(false);patch({firstGate:e.currentTarget.valueAsNumber})}}/>
-   <div className="ends"><span>正常掺混</span><span>最大外扩</span></div>
+   <div className="ends"><span>正常掺混</span><span>{flow?'全旁通':'最大外扩'}</span></div>
+   {(flow||rec||first)&&<p>{firstRoute}</p>}
    {(first||rec||pair)&&<div className="drive-actions">
      <button onClick={()=>animate(!demo)} aria-pressed={demo}>{demo?<Pause size={15}/>:<Play size={15}/>}{demo?'暂停联动':'演示联动'}</button>
      <button onClick={()=>{animate(false);patch({firstGate:s.firstGate===100?0:100})}}>{s.firstGate===100?'复位':'最大外扩'}</button>
@@ -155,7 +170,7 @@ function App(){
          patch({openings:s.sync?[n,n]:j===0?[n,s.openings[1]]:[s.openings[0],n],idx:ej&&!s.sync?j+2:idx})
        }}/>
    </div>)}
-   <div className="ends"><span>正常掺混</span><span>最大旁通</span></div>
+   <div className="ends"><span>正常掺混</span><span>{flow?'全旁通':'最大旁通'}</span></div>
    {ej&&<div className="vanes"><span>前段 · 可动矢量板</span><span>后段 · 联动波瓣</span></div>}
    {position&&zero&&areas?<div className="drive-panel">
      <div className="drive-actions">
@@ -165,8 +180,8 @@ function App(){
      <Facts rows={lens==='drive'?[['推杆回缩',(position.ring.x-zero.ring.x).toFixed(2)+' mm'],['蓝板右端内收',(zero.tip.r-position.tip.r).toFixed(2)+' mm'],['波瓣尾缘内收',areas.drop.toFixed(2)+' mm']]:[
       ['波瓣尾缘内收',areas.drop.toFixed(2)+' mm'],['热侧开口投影面积',areas.hot.toFixed(1)+' cm²'],['冷侧开口投影面积',areas.cold.toFixed(1)+' cm²']
      ]}/>
-     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板带动波瓣内收，长导流板同步下翻。最大行程时仍有部分热气参与掺混。'}</p>
-   </div>:<p>百分比表示机构行程。下板翻转时，部分热气沿中心管组外侧旁通。</p>}
+     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板带动波瓣内收，长导流板同步下翻。演示中，行程达到 100% 时，下一级只进新风。'}</p>
+   </div>:<p>百分比表示机构行程。100% 按全旁通演示，热气直达四级出口，在换热器前汇合。</p>}
  </section>
  const toggle=(k:keyof Parts)=>patch({layers:{...l,[k]:!l[k]}})
  function list(keys:(keyof Parts)[]){
@@ -183,13 +198,13 @@ function App(){
   </header>
   <nav>{tabs.map(([id,label,Icon])=><a key={id} href={'#'+id} aria-current={m===id?'page':undefined} onClick={()=>{if(m===id)project(false)}}><Icon size={18}/>{label}</a>)}</nav>
   <main><div className="stage">
-   {projected?<Projection/>:flatFlow?<Flow s={s}/>:lens==='diagram'?<Circuit/>:<Viewer s={s}/>}
+   {projected?<Projection/>:flatFlow?<Flow s={s} caption={captions.flow}/>:lens==='diagram'?<Circuit/>:<Viewer s={s}/>}
    <div className="hud"><div className="caption"><i className="indicator"/>{projected?'迎风投影':captions[m]}</div><button className="expand" title={large?'还原窗口':'放大视图'} onClick={()=>expand(!large)}>{large?<Minimize size={17}/>:<Maximize size={17}/>}</button></div>
    <div className="bottom">
     {view3D||projected?<div className="player">{(['iso','side','end'] as Pose[]).map((k,j)=><button key={k} aria-pressed={!projected&&pose===k} onClick={()=>{project(false);patch({pose:k,reset:s.reset+1})}}>{['轴测','侧视','端视'][j]}</button>)}
       {home&&<button aria-pressed={projected} onClick={()=>project(!projected)}>迎风投影</button>}<b/>
       <button title="复位" onClick={()=>{project(false);patch({pose:init(m).pose,reset:s.reset+1})}}><RotateCcw size={15}/></button></div>:<span/>}
-    {(flow||rec&&s.traces&&half)?<Legend full={flow}/>:view3D?<div className="hint"><Move3d size={15}/>拖动旋转 · 滚轮缩放 · 右键平移</div>:null}
+    {(flow||rec&&s.traces&&half)?<Legend full={flow||route.bypass[0]}/>:view3D?<div className="hint"><Move3d size={15}/>拖动旋转 · 滚轮缩放 · 右键平移</div>:null}
    </div>
   </div>
   <aside key={m} aria-label="观察设置"><div className="aside-head"><SlidersHorizontal size={20}/><h2>观察设置</h2></div>
@@ -198,11 +213,11 @@ function App(){
    {opts&&<Block title="观察位置"><div className={front?'lens lens-front':opts.length===4?'lens':''}><Seq aria="观察位置" values={opts.map(k=>k==='assembly'?(front?'前端总成':rec?'全回路':gas?'全部管路':heat?'尾段总成':opt[k]):opt[k])} chosen={opts.indexOf(lens)} on={j=>look(opts[j])}/></div></Block>}
    {(ej||single||gas&&lens==='connections')&&<Block title="电堆级次"><Seq aria="电堆级次" values={labels} chosen={idx} on={i=>patch({idx:i,lens:lens==='drive'&&i<2?'sector':lens})}/></Block>}
    {flow&&<><Block title="展示方式"><Seq aria="展示方式" values={['气路原理图','三维剖面']} chosen={flat?0:1} on={j=>diagram(!j)}/></Block>
-   <Block title="气流路径"><div className="phases">{phases.map((v,i)=><button key={i} aria-pressed={s.step===i} onClick={()=>patch({step:i})}><span>0{i+1}</span>{v}</button>)}</div><div style={{marginTop:16}}>{play}</div></Block></>}
+   <Block title="气流路径"><div className="phases">{phases.map((_,i)=><button key={i} aria-pressed={s.step===i} onClick={()=>patch({step:i})}><span>0{i+1}</span>{stepName(i)}</button>)}</div><div style={{marginTop:16}}>{play}</div></Block></>}
    {view3D&&!flow&&!(single&&lens==='split')&&!(ej&&lens!=='assembly'&&lens!=='ring')&&!(gas&&lens!=='assembly')&&<Block title="剖切方式">
     <Seq aria="剖切方式" values={['轴向半剖','完整外观']} chosen={half?0:1} on={j=>patch({half:j===0})}/>
    </Block>}
-   {rec&&half&&<section className="block motion"><label><input type="checkbox" checked={s.traces} onChange={()=>patch({traces:!s.traces})}/>显示自回流路径</label>{s.traces&&play}</section>}
+   {rec&&half&&<section className="block motion"><label><input type="checkbox" checked={s.traces} onChange={()=>patch({traces:!s.traces})}/>显示一级气流路径</label>{s.traces&&play}</section>}
    {home&&!projected&&<Block title="部件显隐">{list(['nacelle','adapter','inlet','compressorCase','compressor','casing','mix','cells','pipes','lines','tailDuct','nozzle'])}</Block>}
    {front&&<Block title="部件显隐">{list(lens==='join'?['fan','motor','adapter','inlet','compressorCase','compressor','pipes','lines','casing']:lens==='buffer'?['inlet','compressorCase','compressor','pipes','lines','casing']:lens==='wheel'?['compressorCase','compressor']:['nacelle','fan','stator','motor','adapter','inlet','compressorCase','compressor'])}</Block>}
    {pair&&<section className="block pack-controls"><div className="service-title"><h3>部件显隐</h3><button onClick={()=>patch({packs:[visiblePack,visiblePack],services:lineNames.map(()=>true),layers:defaults})}>全部显示</button></div>
