@@ -1,12 +1,15 @@
 import * as T from 'three'
-import {installDrive} from './actuator'
+import {installDrive,driver} from './actuator'
 
 // In each meridian the two pilot levers and tie rod form a four-bar.
 // Angles are measured about the local tangent. Positions here are in mm.
 type Point={x:number,r:number}
-export const hingeX=3.6, lowerR=67.6, seam=38, upperX=2.1, vaneEnd=26
-const pitch=Math.PI/12, travel=21*Math.PI/180
-const armL={x:16,r:14},armU={x:18,r:-9.5}
+export const hingeX=3.6, lowerR=67.6, upperX=2.1, vaneEnd=26
+const pitch=Math.PI/12, travel=54*Math.PI/180
+// The downstroke parks the aft edge just above the exposed plumbing.
+// The two leaf lengths differ because the stack diameters increase aft.
+export const flapEnd=(mid:number)=>mid<200?53.6:66.1
+const armL={x:4.2,r:11.2},armU={x:18,r:-9.5}
 function spin(p:Point,a:number,h:Point){
  const c=Math.cos(a),s=Math.sin(a)
  return {x:h.x+c*p.x-s*p.r,r:h.r+s*p.x+c*p.r}
@@ -23,9 +26,9 @@ export function motion(mid:number,opening:number){
  const upper=spin(armU,b,U)
  const tip=swing(vaneEnd,mid-4,U,b)
  // The servo drives an axial unison ring. Its links to the hot-side
- // rockers are pinned at both ends and always 21 mm between centres.
- const pickup=spin({x:26,r:12.2},a,L)
- const ring={x:pickup.x+Math.sqrt(21**2-(pickup.r-69.5)**2),r:69.5}
+ // rockers are pinned at both ends and keep a constant length.
+ const pickup=spin(driver.pickup,a,L)
+ const ring={x:pickup.x+Math.sqrt(driver.length**2-(pickup.r-driver.axis)**2),r:driver.axis}
  return {L,U,a,b,lower,upper,len,tip,pickup,ring}
 }
 export function swing(x:number,r:number,center:Point,angle:number){
@@ -65,11 +68,12 @@ function hardware(){
  }
  return {pin,bar,ear,finish}
 }
-function lever(top:boolean){
+function lever(top:boolean,inner:(x:number)=>number){
  const h=hardware(),p=top?armU:armL
  for(const s of [-1,1]){
    h.ear(top?[[12,-2.6],[16.5,-9.85],[19.4,-10.2],[21.25,-4.7],[17,-3.9]]:
-     [[9,3.25],[13.9,14.7],[17.25,15],[20.5,12.17],[16,8.12]],s*2.23)
+     [[2.35,4.2],[2.78,11.66],[4.32,12.91],[6.12,12.32],[7.85,11.85],
+      ...Array.from({length:13},(_,i)=>{const x=8.4-i*.5;return [x,inner(hingeX+x)-lowerR-.06]})],s*2.23)
  }
  h.pin(p.x,p.r,2.38,0,5.85,steel)
  h.pin(p.x,p.r,1.73,0,6.25,alloy)
@@ -95,7 +99,7 @@ function tieRod(length:number){
 // follow the local circumference as the tips move to a smaller radius.
 function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
               pivot:Point,length:number,section:(x:number,w:number)=>[number,number],band:'blue'|'lobe'|'lower'='lower'){
- const segments=band==='lobe'?44:28,n=40, pos:number[]=[],colors:number[]=[],idx:number[]=[]
+ const segments=band==='lobe'?44:band==='lower'?68:28,n=40, pos:number[]=[],colors:number[]=[],idx:number[]=[]
  const verts:{x:number,r:number,c:number,s:number}[]=[]
  function surface(rows:number,cols:number,f:(u:number,v:number)=>[number,number,number],color:string,flip:boolean){
    const k=verts.length,clr=new T.Color(color)
@@ -174,12 +178,12 @@ export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:numbe
    inner:(x:number)=>number,guide:(x:number,w:number)=>number,roof:(x:number,w:number)=>number,half:boolean,sector:boolean){
  const count=sector?1:half?12:24
  const {L,U,len}=motion(mid,0)
- const bottom=leaf(duct,count,'分段旁通板 · 后缘开启','#3b8892','#b3e5dd',L,seam,
-   x=>[inner(x)-Math.min(2,1.35+.55*(seam-x)),inner(x)])
+ const bottom=leaf(duct,count,'长弧旁通板 · 前铰下翻','#3b8892','#b3e5dd',L,flapEnd(mid),
+   x=>[inner(x)-Math.min(2,1.25+.28*(flapEnd(mid)-x)),inner(x)])
  const top=installFoil(foil,count,mid,throat,guide)
  const drive=installDrive(duct,count,inner,roof)
- const lower=instances(lever(false),'下板铰轴与双耳座',duct,count)
- const upper=instances(lever(true),'矢量板铰轴与双耳座',foil,count)
+ const lower=instances(lever(false,inner),'下板铰轴与双耳座',duct,count)
+ const upper=instances(lever(true,inner),'矢量板铰轴与双耳座',foil,count)
  const link=instances(tieRod(len),'定长联动杆与锁紧螺母',duct,count)
  const mat=new T.Matrix4(),rot=new T.Matrix4()
  function place(mesh:T.InstancedMesh,p:Point,a:number){

@@ -2,9 +2,8 @@ import * as T from 'three'
 import {State,stages,base,tail,end,palette} from './design'
 import {slotField} from './plateFields'
 import {returnMid} from './assembly'
-import {dividerAt,foilEdge,hotWall,mixerDims,moveTip,profile} from './mixer'
-import {motion,seam} from './linkage'
-import {firstSeat,firstWall} from './firstGate'
+import {dividerAt,foilEdge,hotWall,leafTop,mixerDims,moveTip,profile} from './mixer'
+import {firstEdge} from './firstGate'
 type Pt=[number,number]
 function samples(n:number,f:(t:number)=>Pt){return Array.from({length:n+1},(_,j)=>f(j/n))}
 const lerp=(a:number,b:number,u:number)=>a+u*(b-a)
@@ -50,22 +49,26 @@ function bezier(a:Pt,b:Pt,c:Pt,d:Pt){
 // between exposed service pipes and the stack bore, below both linkages.
 function bypassRuns(openings:State['openings'],onward:ReturnType<typeof passage>[]){
  const branches:Pt[][]=[]
- const r=stages[1].ri-6
+ const r=60
  for(const [k,value] of openings.entries()){
    if(!value)continue
    const i=k+2,d=mixerDims(i)
-   const tip=moveTip(i,value),lip=moveTip(i,0).r
-   const y=lerp(tip.r,lip,.45)
-   const from:Pt=[0,onward[i-1].outlet],gate:Pt=[seam,y],exit:Pt=[tip.x,y]
-   // Enter below the fixed lip, cross above the moving trailing edge,
-   // then turn into the annular passage. Do not spline across the lip.
-   const entry=[...bezier(from,[8,from[1]],[14,y],[seam-12,y]),gate]
-   // Pass between adjacent rods, above the moving synchronising ring.
-   // Drop to the common annulus downstream of the ring's rear shoulder.
-   const {ring}=motion(d.inMid,value)
-   const shoulder=ring.x+5.78
-   const out=[exit,...bezier([shoulder,y],[shoulder+10,y],[shoulder+12,r],[shoulder+26,r])]
-   branches.push([...entry,...out].map(([x,y])=>[d.start+x,y]))
+   const tip=moveTip(i,value),lip=moveTip(i,0)
+   const roof=(x:number)=>hotWall(d,x,value)-(2-.8*ease((x-d.mixed)/d.diffuser))*Math.min(1,(x-lip.x)/5)
+   // Approach the opening beyond the forward leaf and under the new
+   // smooth back wall. Even at the stop some hot gas can keep mixing.
+   const neck=samples(32,t=>{
+     const x=lerp(lip.x,tip.x,t)
+     return [x,lerp(leafTop(d,x,value),roof(x),.36)]
+   })
+   const from:Pt=[0,onward[i-1].outlet],y=neck[0][1]
+   const entry=bezier(from,[lip.x*.4,from[1]],[lip.x*.62,y],neck[0])
+   const throat=neck.at(-1)!,part=(throat[1]-r)/(roof(tip.x)-r)
+   const out=samples(42,t=>{
+     const x=tip.x+50*t
+     return [x,lerp(r,roof(x),part*(1-ease(t)))]
+   })
+   branches.push([...entry,...neck.slice(1),...out.slice(1)].map(([x,y])=>[d.start+x,y]))
  }
  if(!branches.length)return branches
  const x0=branches[0].at(-1)![0]
@@ -91,7 +94,6 @@ export function paths(s:State){
  const local=s.mode==='return'||s.step===1
  const {cold,hot,mix,exhaust,bypass}=palette
  const {returned,onward}=slots??=slotRoutes()
- const firstClosed=s.firstGate===100
  if(s.step!==3){
   const first=stages[0],a=first.end
   if(s.step!==2){
@@ -111,56 +113,41 @@ export function paths(s:State){
   for(let i=0;i<(local?2:4);i++){
     const d=mixerDims(i),x=d.start+d.lead
     const opening=i===1?s.firstGate:i>=2?s.openings[i-2]:0
-    const admitCold=i>0||!firstClosed
-    const admitHot=opening<100
-    if(!i&&firstClosed&&s.step===2)continue
-    const inletColor=admitCold?(admitHot?mix:cold):hot
-    // The hot line rides above the rising seat and the cold line above
-    // the moving lobe. At the mechanical stop no hot line crosses the seat.
+    // All four inlets retain a hot and a cold stream at full stroke.
     const edge=d.variable?foilEdge(d,opening):{x:d.throat,r:d.split}
     const length=edge.x-d.lead
     const prev=stages[i-1]
-    const seat=d.variable?foilEdge(d,100):{x:firstSeat,r:d.collector?firstWall(firstSeat,opening):0}
-    const rampEnd=d.collector?firstSeat:36
-    // Sample the exact first-seat station; interpolating over the corner
-    // would let the hot trace nick the sliding shoe near the end of travel.
-    const count=d.collector?64:48,track:Pt[]=[],upstream:Pt[]=[]
+    const toe=d.collector?firstEdge(opening):null
+    // Use the raised leaf as the continuation of the diffuser on the
+    // through-flow side. Keep the bypass on the opposite side of the lip.
+    const floorAt=(u:number)=>toe&&u<toe.x?lerp(d.inLow,toe.r,ease(u/toe.x)):hotWall(d,u,d.variable?0:opening)
+    const count=64,track:Pt[]=[],upstream:Pt[]=[]
     for(let j=0;j<=count;j++){
       const u=j===count?edge.x:d.lead+length*j/count,p=profile(d,u)
       const divider=j===count?edge.r:d.variable?dividerAt(d,u,opening):p.divider
       track.push([d.start+u,lerp(divider,p.outer,.5)])
-      if(admitHot){
-        const lift=prev&&u<seat.x?lerp(d.inLow,seat.r,ease(u/rampEnd)):0
-        const inner=Math.max(lift,hotWall(d,u,opening))
-        const foil=d.variable?divider:divider-lerp(d.splitterHalf,.39,ease((u-d.lead)/d.foilLength))*ease((d.throat-u)/3)
-        upstream.push([d.start+u,lerp(inner,foil,.5)])
-      }
+      const foil=d.variable?divider:divider-lerp(d.splitterHalf,.39,ease((u-d.lead)/d.foilLength))*ease((d.throat-u)/3)
+      upstream.push([d.start+u,lerp(floorAt(u),foil,.5)])
     }
-    if(admitCold){
-      const inlet=track[0][1],run=prev?prev.span*.86:118
-      const approach=(dx:number)=>inlet+(prev?prev.outerAt(prev.span-dx)-prev.ro:dx*.028)
-      line(cold,[[x-run,approach(run)],[x-48,approach(48)],[x-14,approach(14)],...track],true)
-    }
-    if(admitHot){
-      if(prev)upstream[0][1]=onward[i-1].outlet
-      line(hot,upstream,true)
-    }
+    const inlet=track[0][1],run=prev?prev.span*.86:118
+    const approach=(dx:number)=>inlet+(prev?prev.outerAt(prev.span-dx)-prev.ro:dx*.028)
+    line(cold,[[x-run,approach(run)],[x-48,approach(48)],[x-14,approach(14)],...track],true)
+    if(prev)upstream[0][1]=onward[i-1].outlet
+    line(hot,upstream,true)
     const last=local&&i===1
-    const floor=hotWall(d,edge.x,opening),gap=profile(d,edge.x).outer-floor
-    for(const stream of [admitCold?track:null,admitHot?upstream:null]){
-      if(!stream)continue
+    const floor=floorAt(edge.x),gap=profile(d,edge.x).outer-floor
+    for(const stream of [track,upstream]){
       const part=(stream.at(-1)![1]-floor)/gap
-      line(inletColor,samples(30,t=>{
+      line(mix,samples(30,t=>{
         const u=lerp(edge.x,d.mixed,t)
-        return [d.start+u,lerp(hotWall(d,u,opening),profile(d,u).outer,lerp(part,.5,ease(t)))]
+        return [d.start+u,lerp(floorAt(u),profile(d,u).outer,lerp(part,.5,ease(t)))]
       }),true)
     }
-    // When the first outlet is shut there is only a local return loop.
-    const channels=i?[onward[i]]:firstClosed?[returned]:s.step===2?[onward[i]]:[returned,onward[i]]
+    const channels=i||s.step===2?[onward[i]]:[returned,onward[i]]
     for(const {points,fraction} of channels){
       const path=samples(40,t=>{
         const u=d.mixed+t*(d.pack-d.mixed)
-        return [d.start+u,lerp(hotWall(d,u,opening),profile(d,u).outer,lerp(.5,fraction,ease((u-d.mixed)/d.diffuser)))]
+        return [d.start+u,lerp(floorAt(u),profile(d,u).outer,lerp(.5,fraction,ease((u-d.mixed)/d.diffuser)))]
       })
       if(!last){
         const x=d.end-52,k=points.findIndex(pt=>pt[0]>=x)
@@ -169,7 +156,7 @@ export function paths(s:State){
         path.push(...points.slice(1,k),joint)
         line(hot,[joint,...points.slice(k)],true)
       }
-      line(inletColor,path,true)
+      line(mix,path,true)
     }
   }
  }

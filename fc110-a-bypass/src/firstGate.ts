@@ -1,53 +1,73 @@
 import * as T from 'three'
-import {splitter,stages,wrap} from './design'
+import {splitter,stages} from './design'
 
-// One contact station on the 1.875 mm meridional grid of the fixed gold foil.
-// Each shoe moves out along a radial slide. Its scarf-edged back runs over
-// a trailing leaf that ends at the original diffuser, behind the foil tip.
+// The 24 shoes share a smooth meridional outline and pivot at the back.
+// Their free noses move clear of the fixed splitter and the gold foil.
 export const firstSeat=39.375
-const d=stages[1],heel=d.throat+6,root=splitter.skinR
-const PI=Math.PI,pitch=PI/12
+const d=stages[1],heel=68,root=splitter.skinR
+const PI=Math.PI,pitch=PI/12,stroke=34*PI/180
 const clip=(t:number)=>Math.max(0,Math.min(1,t))
 const ease=(t:number)=>{t=clip(t);return t*t*(3-2*t)}
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
-const t0=ease(firstSeat/d.foilLength)
-const r0=mix(stages[0].ro+wrap/2,164,t0)-mix(wrap/2,.39,t0)
-const relief=8*ease((firstSeat-7)/(d.foilLength-7))
-const lift=(p:number)=>(r0-root)*clip(p/100)
 const fixed=(x:number)=>mix(root,d.frontRi+1.2,ease((x-d.throat)/(d.mixed+d.diffuser-d.throat)))+
  d.slope*(d.pack-x)*(1-ease((d.pack-x)/7))
 const thickness=(x:number)=>2-.8*ease((x-d.mixed)/d.diffuser)
-export function firstWall(x:number,percent:number,w=0){
- if(x<firstSeat)return root
- if(x>=heel)return fixed(x)
- const u=(x-firstSeat)/(heel-firstSeat)
- // At the stop the leading edge seats against the actual foil underside
- // at all 24 peaks and valleys. Both sides use identical azimuth samples.
- return fixed(x)+(r0+relief*w-root)*clip(percent/100)*(1-u)
-}
-
+const hingeR=fixed(heel)-1.1,pinR=1.88
 const steel='#647f91',nickel='#cfdee5',bronze='#d39b53',blue='#264660',dark='#173044'
 type Point=[number,number]
-const axialRadius=88.5,rodLength=44,shoeX=45,shoeR=99.8
-const bottom=shoeR-3.8
+const axialRadius=88.5,rodLength=54,shoeX=52,shoeR=130.6
 const samples=(a:number,b:number,n:number)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n))
 const basis=new T.Matrix4().makeBasis(new T.Vector3(0,0,1),new T.Vector3(1,0,0),new T.Vector3(0,1,0))
+const swing=(x:number,r:number,a:number)=>({
+ x:heel+Math.cos(a)*(x-heel)-Math.sin(a)*(r-hingeR),
+ r:hingeR+Math.sin(a)*(x-heel)+Math.cos(a)*(r-hingeR)
+})
+// Trim each face to the same bearing barrel. This leaves a visible round
+// hinge at the diffuser instead of a radial bulkhead at the free nose.
+function contactX(sign:number,inside:boolean){
+ let lo=0,hi=pinR
+ for(let i=0;i<28;i++){
+   const u=(lo+hi)/2,x=heel+u*sign,y=fixed(x)-(inside?thickness(x):0)
+   if(Math.hypot(u,y-hingeR)<pinR)lo=u
+   else hi=u
+ }
+ return heel+hi*sign
+}
+const lipTop=contactX(-1,false),lipUnder=contactX(-1,true)
+const aftTop=contactX(1,false),aftUnder=contactX(1,true)
+export function firstEdge(percent:number){return swing(firstSeat,root,-stroke*clip(percent/100))}
+export function firstWall(x:number,percent:number,_w=0){
+ if(x<=firstSeat)return root
+ if(x>=aftTop)return fixed(x)
+ const a=-stroke*clip(percent/100),edge=firstEdge(percent)
+ // Flow tracks bridge the open interval in front of the raised shoe.
+ if(x<edge.x)return mix(root,edge.r,(x-firstSeat)/(edge.x-firstSeat))
+ if(x>=swing(lipTop,fixed(lipTop),a).x)return hingeR+Math.sqrt(Math.max(0,pinR*pinR-(x-heel)**2))
+ let lo=firstSeat,hi=lipTop
+ for(let i=0;i<22;i++){
+   const u=(lo+hi)/2
+   if(swing(u,fixed(u),a).x<x)lo=u
+   else hi=u
+ }
+ return swing(hi,fixed(hi),a).r
+}
+
 function material(color:string,vertexColors=false){
  const m=new T.MeshStandardMaterial({color,metalness:.62,roughness:.31,side:T.DoubleSide,vertexColors})
  m.userData.keepColor=true
  return m
 }
 
-// Variable annular panel. Use separate skins and edge faces so the cut is
-// flat-lit in section, including along the telescoping radial guide.
+// Each cut face is flat-lit. The upper and lower skins, toe and
+// tangential bearing share one rotating section; no corrugation is imposed.
 function panel(parent:T.Group,count:number,n:number){
  const pos:number[]=[],rgb:number[]=[],idx:number[]=[]
- const vertices:{x:number,r:number,dy:number,c:number,s:number}[]=[]
- function patch(rows:number,cols:number,at:(u:number,v:number)=>[number,number,number,number],color:string,flip=false){
+ const vertices:{x:number,r:number,c:number,s:number}[]=[]
+ function patch(rows:number,cols:number,at:(u:number,v:number)=>[number,number,number],color:string,flip=false){
    const offset=vertices.length,col=new T.Color(color)
    for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
-     const [x,r,dy,t]=at(j/rows,k/cols)
-     vertices.push({x,r,dy,c:Math.cos(t),s:Math.sin(t)})
+     const [x,r,t]=at(j/rows,k/cols)
+     vertices.push({x,r,c:Math.cos(t),s:Math.sin(t)})
      pos.push(0,0,0);rgb.push(col.r,col.g,col.b)
      if(!j||!k)continue
      const h=offset+(cols+1)*j+k
@@ -55,36 +75,28 @@ function panel(parent:T.Group,count:number,n:number){
      else idx.push(h-cols-2,h-cols-1,h,h-cols-2,h,h-1)
    }
  }
- // The dry skirt extends down behind the lip. Its bottom follows the
- // radial pickup pin, while the crown conforms to the lobed contact line.
- const at=(u:number,v:number,wall:number,skirt=false):[number,number,number,number]=>{
-   const theta=(v-.5)*pitch,w=Math.sin(2*PI*v)
-   const x=mix(firstSeat+1.75*wall,heel,skirt?0:u)
-   const base=firstWall(x,0,w)-2*wall
-   const dr=firstWall(x,100,w)-firstWall(x,0,w)
-   return [x,skirt?mix(bottom,base,u):base,skirt?mix(lift(100),dr,u):dr,theta]
+ const at=(u:number,v:number,k:number):[number,number,number]=>{
+   const x=mix(firstSeat,k?lipUnder:lipTop,u)
+   return [x,fixed(x)-2*k,(v-.5)*pitch]
  }
- for(const skirt of [false,true]){
-   const rows=skirt?1:22
-   for(const k of [0,1]){
-     patch(rows,n,(u,v)=>at(u,v,k,skirt),skirt?steel:'#39808f',!!k)
-     patch(rows,1,(u,v)=>at(u,k,v,skirt),'#afe1df',!k)
-   }
-   patch(1,n,(u,v)=>at(skirt?0:1,v,u,skirt),steel,skirt)
+ for(const k of [0,1]){
+   patch(40,n,(u,v)=>at(u,v,k),'#417f88',!!k)
+   patch(40,1,(u,v)=>at(u,k,v),'#c7dfe2',!k)
  }
+ patch(1,n,(u,v)=>[firstSeat,root-2*u,(v-.5)*pitch],'#9ebac3')
  const g=new T.BufferGeometry(),points=new T.Float32BufferAttribute(pos,3)
  g.setAttribute('position',points);g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx)
  const mesh=new T.InstancedMesh(g,material('#ffffff',true),count)
- mesh.frustumCulled=false;mesh.name='一级出口 · 径向外扩封口瓣与滑裙'
+ mesh.frustumCulled=false;mesh.name='一级出口 · 后铰外扩导流瓣'
  const m=new T.Matrix4()
  for(let i=0;i<count;i++)mesh.setMatrixAt(i,m.makeRotationX(-(i+.5)*pitch))
  parent.add(mesh)
- return (p:number)=>{
-   vertices.forEach(({x,r,dy,c,s},k)=>{
-     const y=r+dy*clip(p/100)
-     points.setXYZ(k,x,y*c,y*s)
+ return (a:number)=>{
+   vertices.forEach(({x,r,c,s},k)=>{
+     const p=swing(x,r,a)
+     points.setXYZ(k,p.x,p.r*c,p.r*s)
    })
-   points.needsUpdate=true;g.computeVertexNormals()
+   points.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
  }
 }
 
@@ -124,11 +136,16 @@ function batch(){
 }
 const ear=(x:number,sign:number):Point[]=>samples(-PI/2,PI/2,18).map(a=>[x+sign*2.15*Math.cos(a),2.15*Math.sin(a)])
 function fork(shoe:boolean){
- const h=batch(),s=shoe?1:-1
- const side=shoe?firstSeat+1.75-shoeX:2.65
+ const h=batch()
+ // The upper fork bolts directly to the dry face of the moving shell.
+ // A shallow foot bridges the two ears, leaving the eye free between them.
+ const foot=Math.sqrt((root-2)**2-3.15**2)-shoeR
+ if(shoe)h.plate([[-4.7,foot],[-4.35,foot-.8],[4.35,foot-.8],[4.7,foot]],0,6.3,steel)
  h.bolt(0,0,.92,5.26,nickel)
  for(const z of [-1,1]){
-   h.plate([[side,-2.68],...ear(0,s),[side,2.68]],1.85*z,1.16,steel,[[0,0]])
+   const toe:Point[]=samples(PI,2*PI,18).map(a=>[2.15*Math.cos(a),2.15*Math.sin(a)])
+   const path:Point[]=shoe?[[-3.8,foot-.8],...toe,[3.8,foot-.8]]:[[2.65,-2.68],...ear(0,-1),[2.65,2.68]]
+   h.plate(path,1.85*z,1.16,steel,[[0,0]])
    h.bolt(0,0,1.48,.32,bronze,20,2.59*z);h.bolt(0,0,.95,.33,nickel,6,2.915*z)
    h.bolt(0,0,.51,.03,dark,6,3.095*z)
  }
@@ -173,11 +190,14 @@ export function installFirstGate(duct:T.Group,half:boolean,sector:boolean){
    }
    g.name=name;duct.add(g);return g
  }
- const u=samples(heel,d.pack-22,48).concat(samples(d.pack-22,d.pack-7,4).slice(1),samples(d.pack-7,d.pack,15).slice(1))
+ const u=samples(heel+pinR,d.pack-22,48).concat(samples(d.pack-22,d.pack-7,4).slice(1),samples(d.pack-7,d.pack,15).slice(1))
+ const pin=(a:number):Point=>[heel+pinR*Math.cos(a),hingeR+pinR*Math.sin(a)]
+ const up=Math.atan2(fixed(aftTop)-hingeR,aftTop-heel)
+ const down=Math.atan2(fixed(aftUnder)-thickness(aftUnder)-hingeR,aftUnder-heel)
  ring('二级热侧扩压内壁',[
-    ...u.map((x):Point=>[x,fixed(x)]),...u.reverse().map((x):Point=>[x,fixed(x)-thickness(x)])],'#456679')
- ring('一级径向密封导轨',[[firstSeat,137],[firstSeat,116],[firstSeat-1.3,117],[firstSeat-1.3,137]],steel)
- ring('一级滑环导带',[[firstSeat-1.3,120],[firstSeat-1.3,123],[firstSeat-1.6,122.5],[firstSeat-1.6,120.5]],bronze)
+    ...u.map((x):Point=>[x,fixed(x)]),...u.reverse().map((x):Point=>[x,fixed(x)-thickness(x)]),
+    ...samples(down,up,18).map(pin)],'#456679')
+ ring('外扩瓣后铰座',samples(0,2*PI,64).slice(0,-1).map(pin),steel)
  const R=axialRadius
  const unison=ring('一级外扩驱动同步环',[[2.65,R-2.7],[2.65,R+2.7],[3.21,R+2.85],
    [4.68,R+2.85],[5.25,R+2.4],[5.25,R-2.4],[4.68,R-2.85],[3.21,R-2.85]],steel)
@@ -192,23 +212,24 @@ export function installFirstGate(duct:T.Group,half:boolean,sector:boolean){
      mesh.instanceMatrix.needsUpdate=true
    }
  }
- const liftPin=instances(fork(true),'外扩瓣固定耳座')
+ const liftPin=instances(fork(true),'外扩瓣下表面双耳座')
  const slidePin=instances(fork(false),'同步环双耳与销轴')
- const link=instances(rod(),'一级外扩联动杆 · 44 mm')
+ const link=instances(rod(),'一级外扩联动杆 · '+rodLength+' mm')
  const ram=batch(),piston=batch()
  ram.shaft(0,1,1.46,steel);piston.shaft(0,1,1.01,nickel)
  const ramA=instances(ram.finish(),'外扩作动器伸缩套筒',8)
  const ramB=instances(piston.finish(),'外扩作动器推杆',8)
  instances(motor(),'一级驱动电机与后吊架',8)(0,R)
- // A fixed-length link connects each radial slipper to a common axial ring.
+ // A fixed-length link connects each upper bracket to a common axial ring.
  // Three motors, 120° apart, drive the ring from the diffuser's dry side.
  let previous=-1
  function setOpening(percent:number){
    if(percent===previous)return
-   const y=shoeR+lift(percent)
-   const x=shoeX+Math.sqrt(rodLength**2-(y-R)**2)
-   move(percent);liftPin(shoeX,y);slidePin(x,R)
-   link(shoeX,y,Math.atan2(R-y,x-shoeX))
+   const angle=-stroke*clip(percent/100)
+   const p=swing(shoeX,shoeR,angle)
+   const x=p.x+Math.sqrt(rodLength**2-(p.r-R)**2)
+   move(angle);liftPin(p.x,p.r,angle);slidePin(x,R)
+   link(p.x,p.r,Math.atan2(R-p.r,x-p.x))
    unison.position.x=x
    const a=x+5.25,b=(95+a)*.5
    ramA(b,R,0,95-b);ramB(a,R,0,b-a)
@@ -217,3 +238,4 @@ export function installFirstGate(duct:T.Group,half:boolean,sector:boolean){
  setOpening(0)
  return setOpening
 }
+

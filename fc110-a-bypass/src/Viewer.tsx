@@ -31,13 +31,13 @@ const preset=(s:State)=>{
    if(s.lens==='web')return fit([tail+46,0,0],720,660,[1,.15,.4])
    return fit([tail+8,0,0],797,665,[-.55,.23,1])
   case 'ejector':
-   if(s.lens==='drive')return fit([77,103,-9],176,114,[-.075,.16,1])
+   if(s.lens==='drive')return fit([74,94,-9],176,132,[-.075,.12,1])
    if(s.lens==='sector'&&s.idx>=1)return fit([(pack-hoodLead)/2,ro*.5+24,-13],pack+76,ro+12,[.09,.12,1])
    if(s.lens==='sector')return fit([(pack+lead-hoodLead)/2,midR+(s.idx===3?6:1),-4],pack*1.64+hoodLead,ro+20,[.09,.11,1])
    if(s.lens==='lobes')return fit([lead+stages[s.idx].foilLength*.6,r-5,0],244,182,[1,.62,.32])
    if(s.lens==='ring')return fit([(pack+lead-hoodLead)/2,0,s.half?-40:0],680,615,[-1,.26,.55])
-   if(s.idx>=2)return fit([start+pack*.37,ro*.5+23,-12],pack+160,ro+28,[.055,.08,1])
-   if(hoodLead)return fit([start+(pack-hoodLead)/2,115,-12],pack+156,ro+34,[.055,.08,1])
+   if(s.idx>=2)return fit([start+pack*.414,ro*.5+23,-12],pack+84,ro+28,[.055,.08,1])
+   if(hoodLead)return fit([start+(pack-hoodLead)/2,115,-12],pack+84,ro+34,[.055,.08,1])
    return fit([start+pack/2,midR-9,-12],pack+260,ro+76,[.1,.14,1])
   case 'return':
 

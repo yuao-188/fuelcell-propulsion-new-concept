@@ -3,7 +3,8 @@ import type {motion} from './linkage'
 
 type Pose=ReturnType<typeof motion>
 type Section=[number,number][]
-const tau=Math.PI*2,pitch=tau/24,R=69.5
+export const driver={pickup:{x:15,r:14},length:31,axis:54}
+const tau=Math.PI*2,pitch=tau/24,R=driver.axis
 const driveShift=42
 type Roof=(x:number,w:number)=>number
 const blue='#284760',dark='#142d3e',steel='#7494a7',nickel='#c9dbe4',brass='#e39b42',gold='#f8cd87'
@@ -58,8 +59,8 @@ function clevis(inner?:(x:number)=>number){
  const path:Section=inner?[
    ...arc(0,1.97,Math.PI*1.07,Math.PI*1.91),
    ...Array.from({length:11},(_,i):[number,number]=>{
-     const x=3.1-.56*i
-     return [x,inner(29.6+x)-2-79.8-.055]
+     const x=2.7-.462*i
+     return [x,inner(18.6+x)-2-81.6-.052]
    })
  ]:[...arc(0,1.97,Math.PI/2,1.5*Math.PI),[2.44,-1.22],[2.44,1.22]]
  h.pin(0,0,0,.86,4.46,nickel)
@@ -72,12 +73,12 @@ function clevis(inner?:(x:number)=>number){
  return h.finish()
 }
 function link(){
- const h=batch()
- h.plate([...arc(0,1.82,Math.PI/2,Math.PI*1.5),[4,-1.14],[17,-1.14],
-    ...arc(21,1.82,-Math.PI/2,Math.PI/2),[17,1.14],[4,1.14]],0,1.96,nickel,[bore(),bore(21)])
+ const h=batch(),L=driver.length
+ h.plate([...arc(0,1.82,Math.PI/2,Math.PI*1.5),[4,-1.14],[L-4,-1.14],
+    ...arc(L,1.82,-Math.PI/2,Math.PI/2),[L-4,1.14],[4,1.14]],0,1.96,nickel,[bore(),bore(L)])
  for(const sign of [-1,1]){
-   h.plate([[3.2,-.64],[17.8,-.64],[18.3,0],[17.8,.64],[3.2,.64],[2.7,0]],sign*1.02,.08,blue)
-   h.plate([[5,-.28],[16,-.28],[16.4,0],[16,.28],[5,.28],[4.6,0]],sign*1.08,.04,steel)
+   h.plate([[3.2,-.64],[L-3.2,-.64],[L-2.7,0],[L-3.2,.64],[3.2,.64],[2.7,0]],sign*1.02,.08,blue)
+   h.plate([[5,-.28],[L-5,-.28],[L-4.6,0],[L-5,.28],[5,.28],[4.6,0]],sign*1.08,.04,steel)
  }
  return h.finish()
 }
@@ -107,7 +108,7 @@ function piston(){
  h.axis(7.46,7.98,1.53,dark)
  h.axis(7.98,11.04,1.58,nickel)
  h.axis(11.04,11.9,1.38,steel)
- h.axis(11.9,20+driveShift,1.21,nickel)
+ h.axis(11.9,33+driveShift,1.21,nickel)
  return h.finish()
 }
 function cylinder(roof:Roof){
@@ -120,10 +121,11 @@ function cylinder(roof:Roof){
  h.sleeve(66.5,70.1,1.27,4.75,nickel)
  h.sleeve(70.1,78.95,1.27,4.05,blue)
  h.sleeve(78.95,79.7,1.27,4.68,nickel)
- h.axis(79.7,80.15,4.5,dark)
- h.axis(80.15,80.85,4.68,nickel)
- h.axis(80.85,81.58,4.33,brass)
- h.axis(81.58,91.1,4.28,blue)
+ h.sleeve(79.7,80.15,1.27,4.5,dark)
+ h.sleeve(80.15,80.85,1.27,4.68,nickel)
+ h.sleeve(80.85,81.58,1.27,4.33,brass)
+ h.sleeve(81.58,89,1.27,4.28,blue)
+ h.axis(89,91.1,4.28,blue)
  h.axis(91.1,91.55,4.36,dark)
  h.axis(91.55,92.6,4.63,steel)
  h.axis(92.6,94.1,4.26,nickel,0,0,32,3.68)
@@ -211,7 +213,7 @@ export function installDrive(parent:T.Group,count:number,inner:(x:number)=>numbe
  }
  const pad=array(clevis(inner),'下板背部双耳与销轴')
  const fork=array(clevis(),'同步环前叉与销轴')
- const rocker=array(link(),'同步环短连杆 · 21 mm')
+ const rocker=array(link(),'同步环短连杆 · 31 mm')
  const ram=array(piston(),'直线推杆与锁紧螺母',8)
  const fixed=array(cylinder(roof),'电动作动器与导流壁吊架',8)
  fixed(driveShift,R)

@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Aperture,Box,RefreshCw,Wind,Layers,Cylinder,Waypoints,RotateCcw,SlidersHorizontal,Maximize,Minimize,Pause,Play,Move3d,Network,Fan,ScanLine,Ruler,X} from 'lucide-react'
 import Viewer from './Viewer'
 import {vaneEnd,motion} from './linkage'
-import {firstSeat,firstWall} from './firstGate'
+import {firstEdge} from './firstGate'
 import {mixerDims,edgeAreas} from './mixer'
 import Flow from './Flow'
 import Circuit from './Circuit'
@@ -62,10 +62,10 @@ function Dimensions({close}:{close:()=>void}){
  <table><thead><tr>{['级次','入口数','出口数','入口宽','出口宽','整级面积 cm²'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>{stages.map(d=><tr key={d.name}><th>{d.name}</th><td>{d.holes}</td><td>{d.outletHoles}</td><td>{d.width.toFixed(3)}</td><td>{(d.width/2).toFixed(3)}</td><td>{d.area.toFixed(1)}</td></tr>)}</tbody></table>
  <p>模型在堆长中点布置分流脊。每条入口流道分为两条等宽出口流道，孔宽由方案 C 的有效流通面积、片数和中径孔高折算。</p>
- <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口。外扩壳由推杆和联动杆驱动，完全外扩时贴合金色波瓣内侧，关闭通往二级的热气口。</p>
+ <h3>一级分流与回弯</h3><p>固定圆弧分流唇距一级电堆出口 {splitter.gap} mm，回弯深度 {splitter.turnDepth} mm。内侧热气沿中心体返回一级入口。连杆上端直接铰接在活动壳背面。同步环带动壳体绕后轴外摆，缩小通往二级的热气口。</p>
  <h3>级间波瓣与扩压段</h3><p>二级入口保留原有金色波瓣。三级和四级入口的隔板全长 {stages[1].foilLength} mm。蓝板与灰色波瓣刚性连接，共用堆面上的前铰轴。初始位置下，蓝板与波瓣的轴向长度分别为 {vaneEnd} mm 和 {stages[2].throat-vaneEnd} mm。扩压段在电堆前 {stages[1].outletLand} mm 处结束，随后平顺接入电堆流道。</p>
- <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。下板后缘下翻，灰色波瓣与抬高的后壁完全贴合时，该级间热气口关闭。中心套筒在一级回弯处终止，旁通气沿管组外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
- <h3>尾缘开口面积</h3><p>在波瓣尾缘的各个周向位置，分别取外壁至尾缘、尾缘至内壁的开口，投影到垂直于发动机轴线的平面后累加。显示值为几何毛面积，未扣除零件的局部遮挡。开度表示机构行程，实际流量还取决于压差与流阻。</p>
+ <h3>级间可变掺混与旁通</h3><p>二级和三级出口各有三支周向均布的电动推杆。推杆回缩时，同步环向下游移动，通过短连杆带动下板，再由长连杆拉动蓝板与波瓣一起向轴心收拢。长导流板向下翻转，在它与后方弧面之间打开旁通通道。最大行程时波瓣与后壁仍有间隙。中心套筒在一级回弯处终止，旁通气沿管组外侧流至四级出口，与末级热气汇合后进入液氢换热段。</p>
+ <h3>尾缘开口面积</h3><p>在波瓣尾缘的各个周向位置，分别取外壁至尾缘、尾缘至下游导流壁的开口。尾缘移到导流壁前方时，按后壁前缘半径计算热侧开口。将各处开口，投影到垂直于发动机轴线的平面后累加。显示值为几何毛面积，未扣除零件的局部遮挡。开度表示机构行程，实际流量还取决于压差与流阻。</p>
  <h3>前后端组件</h3><p>风扇 Φ{fanD}，空气经电机两端的通风窗进入一级堆前的离心压气机。叶轮 Φ{compressor.bladeD}，扩压器 Φ{compressor.diffuserD}，集气段出口接 Φ36 阴极进气管。末级之后为 100 mm 换热段和 115 mm 固定短喷口。</p>
  </article></div>
 }
@@ -79,7 +79,7 @@ function App(){
  const home=m==='overview',front=m==='front',pair=m==='pair',rec=m==='return',single=m==='single',flow=m==='flow',ej=m==='ejector',gas=m==='gas',heat=m==='heat'
  const flatFlow=flow&&flat,projected=home&&projection,view3D=!flatFlow&&!projected&&lens!=='diagram'
  const d=stages[idx],opts=lenses[m]
- const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':idx===1&&lens!=='lobes'?'一级至二级 · 外扩封口':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:phases[s.step]}
+ const captions:Record<Mode,string>={overview:'四级圆台环形电堆 · 8.5°',front:lens==='join'?'主电机与堆前增压':lens==='buffer'?'一级堆前缓冲段 · 离心压气机':lens==='wheel'?'单级离心压气机':lens==='fan'?'风扇动叶与出口静叶':'轴流风扇与离心增压',pair:'一级与二级电堆',single:d.name+(lens==='split'?'电堆 · 一分二冷却流道':'圆台电堆与反应气路'),return:lens==='assembly'?'一级自回流通道':opt[lens],ejector:lens==='drive'?bays[idx-2]+' · 推杆与同步环':idx>=2&&(lens==='assembly'||lens==='sector')?bays[idx-2]+' · 联动分流板':idx===1&&lens!=='lobes'?'一级至二级 · 外扩导流壳':d.name+'波瓣引射器 · '+opt[lens],gas:lens==='assembly'?'四级并联供气与回氢':(lens==='connections'?d.name+' · ':'')+opt[lens],heat:lens==='assembly'?'末级换热与固定喷口':'双层蛛网式换热管路',flow:phases[s.step]}
  useEffect(()=>{
    function change(){const id=address();set(prev=>({...init(id),speed:prev.speed,firstGate:prev.firstGate,openings:prev.openings,sync:prev.sync}));project(location.hash==='#projection');diagram(true);expand(false);measure(false)}
    function key(e:KeyboardEvent){if(e.key==='Escape'){measure(false);expand(false)}}
@@ -118,12 +118,12 @@ function App(){
    <div className="link-title"><h3>一级至二级 · 外扩壳</h3><output>{s.firstGate}<small>%</small></output></div>
    <input id="firstGate" type="range" aria-label="一级出口外扩行程" min={0} max={100} step={1} value={s.firstGate}
      style={{'--open':s.firstGate+'%'} as React.CSSProperties} onChange={e=>{animate(false);patch({firstGate:e.currentTarget.valueAsNumber})}}/>
-   <div className="ends"><span>正常掺混</span><span>封闭热气口</span></div>
+   <div className="ends"><span>正常掺混</span><span>最大外扩</span></div>
    {(first||rec||pair)&&<div className="drive-actions">
      <button onClick={()=>animate(!demo)} aria-pressed={demo}>{demo?<Pause size={15}/>:<Play size={15}/>}{demo?'暂停联动':'演示联动'}</button>
-     <button onClick={()=>{animate(false);patch({firstGate:s.firstGate===100?0:100})}}>{s.firstGate===100?'复位':'完全外扩'}</button>
+     <button onClick={()=>{animate(false);patch({firstGate:s.firstGate===100?0:100})}}>{s.firstGate===100?'复位':'最大外扩'}</button>
    </div>}
-   {first&&<Facts rows={[[ '剖面外扩量',(firstWall(firstSeat,s.firstGate)-firstWall(firstSeat,0)).toFixed(1)+' mm'],['热气口状态',s.firstGate===100?'已贴合':s.firstGate===0?'全开':'调节中']]}/>}
+   {first&&<Facts rows={[[ '前缘外扩',(firstEdge(s.firstGate).r-firstEdge(0).r).toFixed(1)+' mm'],['前缘后移',(firstEdge(s.firstGate).x-firstEdge(0).x).toFixed(1)+' mm']]}/>}
  </section>
  const bypass=(home&&!projected||flow||actuated)&&<section className="block bypass">
    <div className="link-title"><h3>旁通开度</h3><label><input type="checkbox" checked={s.sync} onChange={e=>{
@@ -139,7 +139,7 @@ function App(){
          patch({openings:s.sync?[n,n]:j===0?[n,s.openings[1]]:[s.openings[0],n],idx:ej&&!s.sync?j+2:idx})
        }}/>
    </div>)}
-   <div className="ends"><span>正常掺混</span><span>封闭热气口</span></div>
+   <div className="ends"><span>正常掺混</span><span>最大旁通</span></div>
    {ej&&<div className="vanes"><span>前段 · 可动矢量板</span><span>后段 · 联动波瓣</span></div>}
    {position&&zero&&areas?<div className="drive-panel">
      <div className="drive-actions">
@@ -149,8 +149,8 @@ function App(){
      <Facts rows={lens==='drive'?[['推杆回缩',(position.ring.x-zero.ring.x).toFixed(2)+' mm'],['蓝板右端内收',(zero.tip.r-position.tip.r).toFixed(2)+' mm'],['波瓣尾缘内收',areas.drop.toFixed(2)+' mm']]:[
       ['波瓣尾缘内收',areas.drop.toFixed(2)+' mm'],['热侧开口投影面积',areas.hot.toFixed(1)+' cm²'],['冷侧开口投影面积',areas.cold.toFixed(1)+' cm²']
      ]}/>
-     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板带动波瓣内收，下板同步下翻。行程到达 100% 时，波瓣贴合后壁，热气转入旁通。'}</p>
-   </div>:<p>百分比表示机构行程。完全内收时，该级热气沿中心管组外侧旁通。</p>}
+     <p>{lens==='drive'?'三支电动推杆带动同步环，短连杆牵动下板，长连杆带动蓝板和波瓣。':'蓝板带动波瓣内收，长导流板同步下翻。最大行程时仍有部分热气参与掺混。'}</p>
+   </div>:<p>百分比表示机构行程。下板翻转时，部分热气沿中心管组外侧旁通。</p>}
  </section>
  const toggle=(k:keyof Parts)=>patch({layers:{...l,[k]:!l[k]}})
  function list(keys:(keyof Parts)[]){

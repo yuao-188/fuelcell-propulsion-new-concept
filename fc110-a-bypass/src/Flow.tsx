@@ -25,9 +25,9 @@ function Gate({x,y,opening,first=false}:{x:number;y:number;opening:number;first?
   const ink=first?inks.hot:opening?inks.bypass:'#647a82'
   return <g transform={`translate(${x} ${y})`}>
     <circle r={13} fill="white" stroke={ink} strokeWidth={2}/>
-    <path d={opening===100?'M-12 0H0':'M-12 0H12'} stroke={palette.hot} strokeWidth={5}/>
+    <path d="M-12 0H12" stroke={palette.hot} strokeWidth={5}/>
     {(first||opening>0)&&<path d="M0 0V12" stroke={first?palette.hot:palette.bypass} strokeWidth={5}/>}
-    <g transform={first?`translate(7 5) rotate(${180+opening*.9})`:`translate(-5 -5) rotate(${opening*.59})`}>
+    <g transform={first?`translate(7 5) rotate(${180+opening*.65})`:`translate(-5 -5) rotate(${opening*.59})`}>
       <path d="M0 0H13" stroke={ink} strokeWidth={3.5} strokeLinecap="round"/>
       <circle r={2.8} stroke={ink} strokeWidth={1.5} fill="white"/>
     </g>
@@ -41,7 +41,7 @@ function Fan(){
     <circle r={6} stroke="white" strokeWidth={1.3} fill="#204d65"/>
   </g>
 }
-function Lobes({gas}:{gas:Medium}){
+function Lobes(){
   const d=repeat(120).map(i=>{
     const t=Math.PI*i/60,r=14.5+2.7*Math.sin(t*10)
     return (i?'L':'M')+(r*Math.cos(t)).toFixed(2)+' '+(r*Math.sin(t)).toFixed(2)
@@ -49,8 +49,8 @@ function Lobes({gas}:{gas:Medium}){
   return <g>
     <circle r={25} fill="white" stroke="#8fb6b4" strokeWidth={1.5}/>
     <circle r={21} fill="#e2f3fb"/>
-    <path d={d} fill={gas==='cold'?'#e6eef2':'#ffecd7'} stroke={palette[gas]} strokeWidth={2} strokeLinejoin="round"/>
-    <circle r={5.8} fill={palette[gas]} stroke="white" strokeWidth={2}/>
+    <path d={d} fill="#ffecd7" stroke={palette.mix} strokeWidth={2} strokeLinejoin="round"/>
+    <circle r={5.8} fill={palette.mix} stroke="white" strokeWidth={2}/>
   </g>
 }
 function HeatExchanger({id}:{id:string}){
@@ -62,7 +62,7 @@ function HeatExchanger({id}:{id:string}){
     <circle r={8} stroke="#719c94" strokeWidth={3} fill="white"/>
   </g>
 }
-function Stack({i,id,gas}:{i:number;id:string;gas:Medium}){
+function Stack({i,id}:{i:number;id:string}){
   const st=stages[i],front=st.frontRo*.222,rear=st.ro*.222
   return <g>
     <path d={`M-34 ${-front}L34 ${-rear}V${rear}L-34 ${front}Z`} stroke="#617c89" strokeWidth={1.2} fill={`url(#${id}-plate)`}/>
@@ -74,7 +74,7 @@ function Stack({i,id,gas}:{i:number;id:string;gas:Medium}){
       <rect x={29} y={-h-2} width={9} height={h*2+4} rx={2} fill={`url(#${id}-steel)`} stroke="#718e99"/>
       {[-1,1].map(k=><circle key={k} cx={33.5} cy={k*(h-5)} r={1.8} fill="#5b7784"/>)}
     </g>)}
-    <path d="M-29 0H29" stroke={`url(#${id}-${gas})`} strokeWidth="7"/>
+    <path d="M-29 0H29" stroke={`url(#${id}-mix)`} strokeWidth="7"/>
     <path d="M-29 0H29" stroke="white" strokeWidth={3.3} strokeLinecap="round" className="fc-pulse"/>
   </g>
 }
@@ -114,12 +114,9 @@ export default function Flow({s}:{s:State}){
   const [up,down]=junctions,gatesX=[junction,...junctions]
   const merge=plates[3]+(vertical?53:67)
   const [a,b]=s.openings,open=a>0||b>0
-  const gates=[s.firstGate,a,b],isClosed=(i:number)=>gates[i]===100
-  const inlet:Medium[]=['mix','mix','mix','mix']
-  for(let i=0;i<gates.length;i++)if(isClosed(i))inlet[i+1]='cold'
-  if(isClosed(0))inlet[0]='hot'
-  const branch=(i:number)=>isClosed(i)?'热气全部旁通':gates[i]?'热气分流':'旁通关闭'
-  const summary=(isClosed(0)?'一级出口只保留自回流。':'一级热气部分自回流，其余送二级。')+
+  const gates=[s.firstGate,a,b]
+  const branch=(i:number)=>gates[i]?'部分热气旁通':'旁通关闭'
+  const summary='一级热气部分自回流，其余送二级。各级热气口在行程末端仍留有间隙。'+
     `二至三级${branch(1)}，三至四级${branch(2)}。`+
     (open?'旁通热气沿中心管路外侧流动，与四级热气在液氢换热器前汇合。':'')+
     '末级热气经液氢换热器和固定短喷口排出。'
@@ -135,9 +132,9 @@ export default function Flow({s}:{s:State}){
         <linearGradient id={id+'-plate'} x2="0" y2="1">
           <stop stopColor="#486570"/><stop offset=".42" stopColor="#2a4551"/><stop offset="1" stopColor="#122f3d"/>
         </linearGradient>
-        {(['mix','cold','hot'] as const).map(gas=><linearGradient key={gas} id={id+'-'+gas} gradientUnits="userSpaceOnUse" x1="-29" x2="29">
-          <stop stopColor={palette[gas]}/><stop offset="1" stopColor={palette.hot}/>
-        </linearGradient>)}
+        <linearGradient id={id+'-mix'} gradientUnits="userSpaceOnUse" x1="-29" x2="29">
+          <stop stopColor={palette.mix}/><stop offset="1" stopColor={palette.hot}/>
+        </linearGradient>
       </defs>
       <g transform={vertical?'matrix(0 1 1 0 0 0)':undefined}>
         <g className={focus(1,2)}>
@@ -149,14 +146,13 @@ export default function Flow({s}:{s:State}){
           return <g key={x}>
             <g className={i?focus(2):focus(1,2)}>
               {i>0&&!last&&<Stream d={`M${mixers[i-1]} ${C}H${x}`} gas="cold" size={12-i}/>}
-              {(i>0||!isClosed(0))&&<Stream d={last?`M${mixers[i-1]} ${C}H${x-19}Q${x} ${C} ${x} ${C+19}V${Y}`:`M${x} ${C}V${Y}`} gas="cold" size={8}/>}
-              {!last&&(i>0||!isClosed(0))&&<circle cx={x} cy={C} r={5.5} fill="white" stroke={palette.cold} strokeWidth={3}/>}
-              <Stream d={`M${x} ${Y}H${X-32}`} gas={inlet[i]}/>
+              <Stream d={last?`M${mixers[i-1]} ${C}H${x-19}Q${x} ${C} ${x} ${C+19}V${Y}`:`M${x} ${C}V${Y}`} gas="cold" size={8}/>
+              {!last&&<circle cx={x} cy={C} r={5.5} fill="white" stroke={palette.cold} strokeWidth={3}/>}
+              <Stream d={`M${x} ${Y}H${X-32}`} gas="mix"/>
             </g>
             {!last&&<g className={i?focus(2):focus(1,2)}><Stream d={`M${X+33} ${Y}H${gatesX[i]}`} gas="hot"/></g>}
             <g className={last?focus(3):focus(2)}>
-              {isClosed(i)?<path d={`M${gatesX[i]+16} ${Y-8}v16`} stroke="#4a6170" strokeWidth="4" strokeLinecap="round"/>:
-                <Stream d={`M${last?X+33:gatesX[i]} ${Y}H${next-(last?41:22)}`} gas="hot"/>}
+              <Stream d={`M${last?X+33:gatesX[i]} ${Y}H${next-(last?41:22)}`} gas="hot" size={last?9:9-4*gates[i]/100}/>
             </g>
           </g>
         })}
@@ -178,8 +174,8 @@ export default function Flow({s}:{s:State}){
           <g transform={`translate(${jet} ${Y})`}><Nozzle id={id}/></g>
         </g>
         {mixers.map((x,i)=><g key={x}>
-          <g transform={`translate(${x} ${Y})`} className={i?focus(2):focus(1,2)}><Lobes gas={inlet[i]}/></g>
-          <g transform={`translate(${plates[i]} ${Y})`} className={i===0?focus(1,2):i===3?focus(2,3):focus(2)}><Stack id={id} i={i} gas={inlet[i]}/></g>
+          <g transform={`translate(${x} ${Y})`} className={i?focus(2):focus(1,2)}><Lobes/></g>
+          <g transform={`translate(${plates[i]} ${Y})`} className={i===0?focus(1,2):i===3?focus(2,3):focus(2)}><Stack id={id} i={i}/></g>
         </g>)}
       </g>
       <g fill={inks.cold} className={focus(1,2)}>
@@ -190,13 +186,13 @@ export default function Flow({s}:{s:State}){
       {stages.map(({name},i)=><g key={name}>
         <text className={i===0?focus(1,2):i===3?focus(2,3):focus(2)}
           x={vertical?309:plates[i]} y={vertical?plates[i]+6:135}>{name}电堆</text>
-        <text className={'fc-process '+(i===0?focus(1,2):focus(2))} fill={inks[inlet[i]]}
-          x={vertical?132:i?mixers[i]:68} y={vertical?mixers[i]-12:264}>{inlet[i]==='hot'?'仅回流':inlet[i]==='cold'?'只进新风':'波瓣掺混'}</text>
+        <text className={'fc-process '+(i===0?focus(1,2):focus(2))} fill={inks.mix}
+          x={vertical?132:i?mixers[i]:68} y={vertical?mixers[i]-12:264}>{i>0&&gates[i-1]===100?'仍有掺混':'波瓣掺混'}</text>
       </g>)}
       {gatesX.map((x,j)=><g key={x} className={'fc-opening '+(j?focus(2,3):focus(1,2))} data-open={gates[j]>0}
           transform={vertical?`translate(308 ${x+32})`:`translate(${x-69} 302)`}>
           <rect x="-52" width="104" y="-16" height="32" rx="8"/>
-          <text y={6}>{j?'旁通':'外扩'} {gates[j]}%</text>
+          <text y={6}>{j?'内收':'外扩'} {gates[j]}%</text>
         </g>)}
       <g className={focus(2,3)}>
         <text transform={vertical?'translate(400 630) rotate(-90)':`translate(${(down+merge)/2} 328)`}

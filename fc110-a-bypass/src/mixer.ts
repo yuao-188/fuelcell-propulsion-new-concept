@@ -1,4 +1,4 @@
-import {installLinkage,motion,swing,hingeX,seam,lowerR,vaneEnd,upperX,installFoil} from './linkage'
+import {installLinkage,motion,swing,hingeX,flapEnd,lowerR,vaneEnd,upperX,installFoil} from './linkage'
 import {firstWall,installFirstGate} from './firstGate'
 import {createSplitter} from './splitter'
 import * as THREE from 'three'
@@ -79,40 +79,43 @@ export function dividerAt(d:Dimensions,x:number,opening:number,w=0){
  }
  return swing(left,dividerRest(d,left,w),U,b).r
 }
-// The upper leaf and the seat sample the same meridians. At full stroke
-// each point on the waved edge lands on its own (x,r), including the valleys.
-const kneeX=30, kneeR=106, stopR=89.5
+// A gently cambered blade runs from the fixed front journal to a round
+// diffuser lip. Both lengths park at the same angle above the pipe bundle.
+// Blend the two sides across the joint. The slope correction on each
+// side is half the tangent jump, so the stowed silhouette is C1 there.
+function lipBlend(span:number,distance:number){
+ const slope=1.28-1.2*Math.PI/span, blend=8
+ return slope*blend*.25*clip(1-distance/blend)**2
+}
 function lowerLeaf(d:Dimensions,x:number){
- if(x<=kneeX)return profile(d,x).inner
- // Tangent to the clevis and to the aft seal. The free edge drops
- // almost parallel to the centreline at full bypass.
- const u=clip((x-kneeX)/(seam-kneeX))
- const slope=(d.lo-d.inLow)*1.5/d.throat
- return lerp(profile(d,kneeX).inner,stopR,ease(u))+slope*(seam-kneeX)*u*(1-u)**2
+ const dx=x-hingeX,span=flapEnd(d.inMid)-hingeX
+ return lowerR+1.28*dx+1.2*Math.sin(Math.PI*dx/span)-lipBlend(span,span-dx)
 }
-function rearWall(d:Dimensions,x:number,w:number,seat=foilEdge(d,100,w)){
- if(x<seat.x){
-    const u=clip((x-kneeX)/(seat.x-kneeX))
-    return kneeR+(seat.r-kneeR)*Math.sqrt(u*(2-u))
- }
- // Fade only the local seat corrugation, not the 24-point contact line.
- const undulation=(seat.r-foilEdge(d,100).r)*ease((x-seat.x)/(88-seat.x))
- return lerp(seat.r-undulation,d.frontRi+1.2,ease((x-52)/(d.pack-d.outletLand-52)))+landLift(d,x)
+function rearWall(d:Dimensions,x:number){
+ const nose=flapEnd(d.inMid),span=nose-hingeX
+ const high=lowerR+1.28*span
+ // A smooth surface of revolution, independent of the 24 lobes.
+ return lerp(high,d.frontRi+1.2,ease((x-nose)/(d.pack-11-nose)))+landLift(d,x)-lipBlend(span,x-nose)
 }
-function gauge(d:Dimensions,x:number){return 2-.8*ease((x-d.mixed)/d.diffuser)}
-export function hotWall(d:Dimensions,x:number,opening:number,w=0){
- if(d.collector)return firstWall(x,opening,w)
- if(!d.variable)return profile(d,x,w).inner
- if(x>=kneeX)return rearWall(d,x,w)
- if(!opening||x<hingeX)return lowerLeaf(d,x)
+function gauge(d:Dimensions,x:number){
+ return (2-.8*ease((x-d.mixed)/d.diffuser))*clip((x-flapEnd(d.inMid))/5)
+}
+export function leafTop(d:Dimensions,x:number,opening:number){
+ const end=flapEnd(d.inMid)
+ if(!opening||x<hingeX)return lowerLeaf(d,Math.min(end,x))
  const m=motion(d.inMid,opening)
- let a=hingeX,b=seam
- for(let k=0;k<18;k++){
+ let a=hingeX,b=end
+ for(let k=0;k<22;k++){
    const t=(a+b)/2
    if(swing(t,lowerLeaf(d,t),m.L,m.a).x<x)a=t
    else b=t
  }
  return swing(a,lowerLeaf(d,a),m.L,m.a).r
+}
+export function hotWall(d:Dimensions,x:number,opening:number,w=0){
+ if(d.collector)return firstWall(x,opening,w)
+ if(!d.variable)return profile(d,x,w).inner
+ return x>=flapEnd(d.inMid)?rearWall(d,x):leafTop(d,x,opening)
 }
 // Approximate the orthogonal projection of each open annular strip at
 // its own trailing-edge station. Values in cm², before hardware blockage.
@@ -121,7 +124,7 @@ export function edgeAreas(d:Dimensions,opening:number){
  let cold=0,hot=0
  for(let j=0;j<n;j++){
    const p=swing(d.throat,d.split+8*Math.sin(2*PI*j/n),U,b)
-   const {outer}=profile(d,p.x),inner=rearWall(d,p.x,Math.sin(2*PI*j/n))
+   const {outer}=profile(d,p.x),inner=rearWall(d,p.x)
    cold+=outer*outer-p.r*p.r
    hot+=Math.max(0,p.r*p.r-inner*inner)
  }
@@ -129,7 +132,8 @@ export function edgeAreas(d:Dimensions,opening:number){
 }
 export function moveTip(i:number,opening:number){
  const d=mixerDims(i),m=motion(d.inMid,opening)
- return swing(seam,lowerLeaf(d,seam),m.L,m.a)
+ const x=flapEnd(d.inMid)
+ return swing(x,lowerLeaf(d,x),m.L,m.a)
 }
 type Part='whole'|'sector'|'lobes'
 type Rim=(x:number,w:number)=>number
@@ -283,51 +287,13 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
       const outerFace=()=>center+dir*1.99, pocket=(x:number)=>center+dir*dy(x)
       wall('堆面固定轴座',foil,[0,...journal.slice(0,21)],dir>0?pocket:outerFace,dir>0?outerFace:pocket,'#607d8c','#9dbece')
     }
-    // Rolled fixed aft guide. The leading return reaches the lower leaf
-    // at rest. The opposite face seats against the lobe at full stroke.
-    const seatSkin=geometry(), seatEnds=geometry(), count=waves*40
-    const after=fuse(steps(49,52,3),steps(52,88,18),hotXs.filter(x=>x>88))
-    const rows=14+24+after.length
-    const station=(j:number,w:number,k:number):[number,number]=>{
-      if(j<=14){
-        const u=j/14,a=u*PI/2
-        return [seam-(seam-kneeX)*Math.sin(a)+k*2*ease(u),
-                kneeR-(kneeR-stopR-1.7*k)*Math.cos(a)]
-      }
-      const p=foilEdge(d,100,w)
-      if(j<=38){
-        const a=(j-14)*PI/48
-        return [p.x-(p.x-kneeX-2*k)*Math.cos(a),kneeR+(p.r-kneeR-2*k)*Math.sin(a)]
-      }
-      const x=after[j-39]
-      return [x,rearWall(d,x,w,p)-k*gauge(d,x)]
-    }
-    for(const k of [0,1]){
-      const off=seatSkin.positions.length/3
-      for(let j=0;j<=rows;j++)for(let h=0;h<=count;h++){
-        const t=angle(h,count),[x,r]=station(j,lobe(t),k)
-        point(seatSkin,x,r,t)
-        const m=off+j*(count+1)+h
-        if(j&&h)face(seatSkin,m-count-2,m-count-1,m,m-1,!!k)
-      }
-      if(cut){
-        const t=k?to:from
-        for(let j=0;j<=rows;j++){
-          const m=seatEnds.positions.length/3
-          for(const b of [0,1])point(seatEnds,...station(j,lobe(t),b),t)
-          if(j)face(seatEnds,m-2,m-1,m+1,m,!k)
-        }
-      }
-    }
-    for(const j of [0,rows])for(let h=0;h<=count;h++){
-       const t=angle(h,count),m=seatEnds.positions.length/3
-       for(const b of [0,1])point(seatEnds,...station(j,lobe(t),b),t)
-       if(h)face(seatEnds,m-2,m-1,m+1,m,j===0)
-    }
-    add('热侧固定后壁 · 波瓣承接唇',seatSkin,metal('#536e80',.59,.32),duct)
-    add('热侧固定后壁剖口',seatEnds,metal('#b8d0dc',.42,.32),duct)
+    // Chamfer the underside so the swinging tip can pass below the lip.
+    const seam=flapEnd(d.inMid)
+    const contour=fuse(steps(seam,seam+8,20),steps(seam+8,L-11,66),hotXs.filter(x=>x>L-11))
+    const roof=(x:number)=>rearWall(d,x)-gauge(d,x)
+    wall('热侧固定后壁 · 平滑扩压弧面',duct,contour,roof,x=>rearWall(d,x),'#557686','#c3d7df',waves*40)
     installLinkage(group,foil,duct,d.inMid,d.throat,x=>lowerLeaf(d,x),(x,w)=>dividerRest(d,x,w),
-       (x,w)=>rearWall(d,x,w)-gauge(d,x),half,part==='sector')
+       roof,half,part==='sector')
   }else if(d.collector){
     group.userData.setOpening=installFirstGate(duct,half,part==='sector')
     group.userData.setOpening(0)
