@@ -114,7 +114,8 @@ export function paths(s:State){
     const d=mixerDims(i),x=d.start+d.lead
     const opening=i===1?s.firstGate:i>=2?s.openings[i-2]:0
     // All four inlets retain a hot and a cold stream at full stroke.
-    const edge=d.variable?foilEdge(d,opening):{x:d.throat,r:d.split}
+    // The section plane passes through the valley of each moving foil.
+    const edge=d.variable?foilEdge(d,opening,-1):{x:d.throat,r:d.split}
     const length=edge.x-d.lead
     const prev=stages[i-1]
     const toe=d.collector?firstEdge(opening):null
@@ -124,7 +125,7 @@ export function paths(s:State){
     const count=64,track:Pt[]=[],upstream:Pt[]=[]
     for(let j=0;j<=count;j++){
       const u=j===count?edge.x:d.lead+length*j/count,p=profile(d,u)
-      const divider=j===count?edge.r:d.variable?dividerAt(d,u,opening):p.divider
+      const divider=j===count?edge.r:d.variable?dividerAt(d,u,opening,-1):p.divider
       track.push([d.start+u,lerp(divider,p.outer,.5)])
       const foil=d.variable?divider:divider-lerp(d.splitterHalf,.39,ease((u-d.lead)/d.foilLength))*ease((d.throat-u)/3)
       upstream.push([d.start+u,lerp(floorAt(u),foil,.5)])

@@ -38,9 +38,9 @@ export const stages=layout.map(([,,span,pack,holes,area,n,height,slot],i)=>{
  const radialAt=(u:number,f:number)=>innerAt(u)+(ro-ri)*f
  const frontRi=innerAt(0),frontRo=outerAt(0)
  const step=i?frontRo-sections[i-1].ro:0,netStep=i?step-wrap:0
- // The three interstage foils share a longer trailing edge. Close the
- // diffuser before the next plate, keeping all stack stations fixed.
- const lead=i?0:40, foilLength=i?60:45, initialMix=i?10:20
+ // Give the two swinging foils different reaches to meet the two fixed lips.
+ // Take that length out of the diffuser, keeping the four stack stations.
+ const lead=i?0:40, foilLength=[45,60,73,84][i], initialMix=i?10:20
  const throat=lead+foilLength, mixed=throat+initialMix
  const outletLand=i?22:0, diffuser=pack-outletLand-mixed
  const hoodLead=i?24:0, dividerDrop=i?5:0

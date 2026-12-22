@@ -1,4 +1,4 @@
-import {installLinkage,motion,swing,hingeX,flapEnd,lowerR,vaneEnd,upperX,installFoil} from './linkage'
+import {blueDrop,installLinkage,motion,swing,hingeX,flapEnd,lowerR,vaneEnd,upperX,installFoil} from './linkage'
 import {firstWall,installFirstGate} from './firstGate'
 import {createSplitter} from './splitter'
 import * as THREE from 'three'
@@ -9,7 +9,7 @@ const PI=Math.PI, COUNT=24
 const clip=(u:number)=>Math.max(0,Math.min(1,u))
 const ease=(u:number)=>{u=clip(u); return u*u*(3-2*u)}
 const lerp=(a:number,b:number,u:number)=>a+(b-a)*u
-// The cut at θ=0 passes through the neutral line of the foil.
+// The two stationary foils are sectioned on their mean radius.
 const lobe=(theta:number)=>Math.sin(COUNT*theta)
 
 // Scheme C uses the full upstream hot outlet after the first split.
@@ -39,26 +39,35 @@ export function landLift(d:typeof stages[number],x:number){
  const gap=d.pack-x,blend=d.hoodLead?7:4
  return d.slope*gap*(1-ease(gap/blend))
 }
+// The first inlet has one continuous inner contour, tangent to both the
+// return bend and the stack cone. Carry the cone slope through the last
+// 6 mm so the underside of the skin never cuts through the return liner.
+const coneLand=6
+function intakeFloor(d:Dimensions,x:number){
+ const span=d.pack-coneLand-d.lead, u=clip((x-d.lead)/span)
+ const end=d.frontRi+1.2
+ if(x>=d.pack-coneLand)return end+d.slope*(d.pack-x)
+ return lerp(d.inLow,end+d.slope*coneLand,ease(u))+d.slope*span*u*u*(1-u)
+}
 export function profile(d:Dimensions,x:number,w=0){
  const {lo,hi,split,throat,mixed,lead}=d
  if(x<=throat){
    const t=ease((x-lead)/d.foilLength), delta=8*w*ease((x-lead-7)/(d.foilLength-7))
    const divider=!d.variable?lerp(d.inMid,split,t)+delta:dividerAt(d,x,0,w)
-   return {inner:lerp(d.inLow,lo,t),outer:lerp(d.inHigh,hi,t),divider}
+   return {inner:lead?intakeFloor(d,x):lerp(d.inLow,lo,t),outer:lerp(d.inHigh,hi,t),divider}
  }
  // Start the second-stage inner turn at the foil tip and finish both
  // walls at the same axial station ahead of the next stack.
  const u=ease((x-mixed)/d.diffuser)
  const innerU=d.collector?ease((x-throat)/(mixed-throat+d.diffuser)):u
  const runout=landLift(d,x)
- const inner=lerp(lo,d.frontRi+1.2,innerU)+runout
+ const inner=lead?intakeFloor(d,x):lerp(lo,d.frontRi+1.2,innerU)+runout
  const outer=lerp(hi,d.frontRo-1.2,u)+runout
  return {inner,outer,divider:(inner+outer)/2}
 }
-const blue=(mid:number,x:number)=>mid-4*ease((x-upperX)/(vaneEnd-upperX))
 function dividerRest(d:Dimensions,x:number,w=0){
  const mid=d.inMid
- return x<=vaneEnd?blue(mid,x):
+ return x<=vaneEnd?mid-blueDrop(x):
     lerp(mid-4,d.split+8*w,ease((x-vaneEnd)/(d.throat-vaneEnd)))
 }
 // A shared angular displacement moves every meridional section, including
@@ -236,10 +245,10 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   const n=waves*(part==='whole'?20:48)
   const steps=(a:number,b:number,count:number)=>Array.from({length:count+1},(_,k)=>lerp(a,b,k/count))
   const fuse=(...xs:number[][])=>[...new Set(xs.flat().map(x=>+x.toFixed(5)))].sort((a,b)=>a-b)
-  const inlet=fuse(steps(lead,throat,d.foilLength/1.875),[lead+seatOffset,lead+7,throat-3,throat-1,throat-.35])
+  const inlet=fuse(steps(lead,throat,Math.ceil(d.foilLength/1.875)),[lead+seatOffset,lead+7,throat-3,throat-1,throat-.35])
   const endBand=steps(L-7,L-.25,16)
   const xs=fuse(inlet,steps(throat,mixed,12),steps(mixed,mixed+diffuser,32),
-                steps(mixed+diffuser,L,14),steps(L-14,L,18),steps(L-4,L,12),endBand,[L-.12,L])
+                steps(mixed+diffuser,L,14),steps(L-14,L,18),steps(L-4,L,12),endBand,[L-coneLand,L-.12,L])
   const foil=new THREE.Group(),duct=new THREE.Group(),hood=new THREE.Group()
   foil.name='波瓣隔板';duct.name='热侧内壁与连续扩压段';hood.name='冷侧收敛壁与唇口';group.add(foil,duct,hood)
   const inner:Rim=(x,w)=>profile(d,x,w).inner
@@ -297,7 +306,10 @@ export function createMixer(i:number,half:boolean,part:Part='whole'){
   }else if(d.collector){
     group.userData.setOpening=installFirstGate(duct,half,part==='sector')
     group.userData.setOpening(0)
-  }else wall('热侧导流内壁',duct,hotXs,(x,w)=>inner(x,w)-2+.8*land(x),inner,'#456679','#90b1c0')
+  }else{
+    const taper=(x:number)=>ease((x-mixed)/(L-coneLand-mixed))
+    wall('热侧导流内壁',duct,hotXs,(x,w)=>inner(x,w)-2+.8*taper(x),inner,'#456679','#90b1c0')
+  }
   // Only the cold wall reaches back over the preceding stack. Share the
   // circumferential samples at the rolled edge to avoid a visible seam.
   const shellXs=d.hoodLead?[d.hoodStart,...xs]:xs

@@ -60,7 +60,8 @@ function clevis(inner?:(x:number)=>number){
    ...arc(0,1.97,Math.PI*1.07,Math.PI*1.91),
    ...Array.from({length:11},(_,i):[number,number]=>{
      const x=2.7-.462*i
-     return [x,inner(18.6+x)-2-81.6-.052]
+     // Allow for the curved underside at both outside corners of the fork.
+     return [x,inner(18.6+x)-2-81.6-.069]
    })
  ]:[...arc(0,1.97,Math.PI/2,1.5*Math.PI),[2.44,-1.22],[2.44,1.22]]
  h.pin(0,0,0,.86,4.46,nickel)

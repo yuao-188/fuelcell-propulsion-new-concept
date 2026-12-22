@@ -3,9 +3,12 @@ import {splitter,stages} from './design'
 
 // The 24 shoes share a smooth meridional outline and pivot at the back.
 // Their free noses move clear of the fixed splitter and the gold foil.
-export const firstSeat=39.375
+// Break the skin directly above the start of the return bend. The longer
+// 40 mm lever reaches the foil valley sooner, so limit the swing to 30°.
+export const firstSeat=28
 const d=stages[1],heel=68,root=splitter.skinR
-const PI=Math.PI,pitch=PI/12,stroke=34*PI/180
+export const firstReach=heel-firstSeat
+const PI=Math.PI,pitch=PI/12,stroke=30*PI/180
 const clip=(t:number)=>Math.max(0,Math.min(1,t))
 const ease=(t:number)=>{t=clip(t);return t*t*(3-2*t)}
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -81,7 +84,10 @@ function panel(parent:T.Group,count:number,n:number){
  }
  for(const k of [0,1]){
    patch(40,n,(u,v)=>at(u,v,k),'#417f88',!!k)
-   patch(40,1,(u,v)=>at(u,k,v),'#c7dfe2',!k)
+   // A narrow edge finish shows the fixed/moving joint even at zero lift.
+   const band=.72/(lipTop-firstSeat)
+   patch(1,1,(u,v)=>at(u*band,k,v),'#486272',!k)
+   patch(40,1,(u,v)=>at(band+u*(1-band),k,v),'#b5dae0',!k)
  }
  patch(1,n,(u,v)=>[firstSeat,root-2*u,(v-.5)*pitch],'#9ebac3')
  const g=new T.BufferGeometry(),points=new T.Float32BufferAttribute(pos,3)

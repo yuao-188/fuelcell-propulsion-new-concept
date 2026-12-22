@@ -4,18 +4,27 @@ import {installDrive,driver} from './actuator'
 // In each meridian the two pilot levers and tie rod form a four-bar.
 // Angles are measured about the local tangent. Positions here are in mm.
 type Point={x:number,r:number}
-export const hingeX=3.6, lowerR=67.6, upperX=2.1, vaneEnd=26
+export const hingeX=3.6, lowerR=67.6, upperX=2.1, vaneEnd=32
 const pitch=Math.PI/12, travel=54*Math.PI/180
 // The downstroke parks the aft edge just above the exposed plumbing.
 // The two leaf lengths differ because the stack diameters increase aft.
 export const flapEnd=(mid:number)=>mid<200?53.6:66.1
-const armL={x:4.2,r:11.2},armU={x:18,r:-9.5}
+const armL={x:4.2,r:11.2}
+// A longer lever on the larger stage limits the downstroke of its longer
+// lobe. The pin centres and the actual fork geometry use this same point.
+const upperArm=(mid:number)=>({x:mid<200?18.5:20.75,r:-9.5})
+export function blueDrop(x:number){
+ const t=Math.max(0,Math.min(1,(x-upperX)/(vaneEnd-upperX)))
+ return 4*t*t*(3-2*t)
+}
+const blueGauge=(x:number)=>1.65-.45*x/vaneEnd
 function spin(p:Point,a:number,h:Point){
  const c=Math.cos(a),s=Math.sin(a)
  return {x:h.x+c*p.x-s*p.r,r:h.r+s*p.x+c*p.r}
 }
 export function motion(mid:number,opening:number){
  const L={x:hingeX,r:lowerR},U={x:upperX,r:mid}
+ const armU=upperArm(mid)
  const len=Math.hypot(U.x+armU.x-L.x-armL.x,U.r+armU.r-L.r-armL.r)
  const a=-travel*Math.max(0,Math.min(100,opening))/100
  const lower=spin(armL,a,L),dx=lower.x-U.x,dy=lower.r-U.r
@@ -68,10 +77,14 @@ function hardware(){
  }
  return {pin,bar,ear,finish}
 }
-function lever(top:boolean,inner:(x:number)=>number){
- const h=hardware(),p=top?armU:armL
+function lever(top:boolean,inner:(x:number)=>number,mid:number){
+ const h=hardware(),p=top?upperArm(mid):armL
  for(const s of [-1,1]){
-   h.ear(top?[[12,-2.6],[16.5,-9.85],[19.4,-10.2],[21.25,-4.7],[17,-3.9]]:
+   h.ear(top?[[p.x-1.5,p.r-.35],[p.x+1.4,p.r-.7],
+      ...Array.from({length:13},(_,j)=>{
+        const x=p.x+3.25-j*.75
+        return [x,-blueDrop(x+upperX)-blueGauge(x+upperX)-.16]
+      })]:
      [[2.35,4.2],[2.78,11.66],[4.32,12.91],[6.12,12.32],[7.85,11.85],
       ...Array.from({length:13},(_,i)=>{const x=8.4-i*.5;return [x,inner(hingeX+x)-lowerR-.06]})],s*2.23)
  }
@@ -117,7 +130,8 @@ function leaf(parent:T.Group,count:number,title:string,base:string,edge:string,
  const at=(u:number,v:number,w:number):[number,number,number]=>{
    // Trim the root to its journal. Reuse the same circular contact at
    // every angle instead of embedding a square end in the hinge.
-   const wave=Math.sin(2*Math.PI*v)
+   // Put a valley on the axial section to expose the closest running gap.
+   const wave=-Math.cos(2*Math.PI*v)
    let low=pivot.x,high=pivot.x+1.99
    if(band==='lobe')high=vaneEnd
    else for(let i=0;i<16;i++){
@@ -166,7 +180,7 @@ export function installFoil(foil:T.Group,count:number,mid:number,throat:number,g
  const section=(x:number,w:number):[number,number]=>{
     const y=guide(x,w)
     const u=Math.max(0,Math.min(1,(throat-x)/3))
-    const skin=x<vaneEnd?1.65-.45*x/vaneEnd:(1.2-.81*(x-vaneEnd)/(throat-vaneEnd))*u*u*(3-2*u)
+    const skin=x<vaneEnd?blueGauge(x):(1.2-.81*(x-vaneEnd)/(throat-vaneEnd))*u*u*(3-2*u)
     return [y-skin,y+skin]
  }
  const blue=leaf(foil,count,'热侧矢量板 · 左端固定铰','#187fc1','#68c5f9',U,vaneEnd,section,'blue')
@@ -182,8 +196,8 @@ export function installLinkage(group:T.Group,foil:T.Group,duct:T.Group,mid:numbe
    x=>[inner(x)-Math.min(2,1.25+.28*(flapEnd(mid)-x)),inner(x)])
  const top=installFoil(foil,count,mid,throat,guide)
  const drive=installDrive(duct,count,inner,roof)
- const lower=instances(lever(false,inner),'下板铰轴与双耳座',duct,count)
- const upper=instances(lever(true,inner),'矢量板铰轴与双耳座',foil,count)
+ const lower=instances(lever(false,inner,mid),'下板铰轴与双耳座',duct,count)
+ const upper=instances(lever(true,inner,mid),'矢量板铰轴与双耳座',foil,count)
  const link=instances(tieRod(len),'定长联动杆与锁紧螺母',duct,count)
  const mat=new T.Matrix4(),rot=new T.Matrix4()
  function place(mesh:T.InstancedMesh,p:Point,a:number){

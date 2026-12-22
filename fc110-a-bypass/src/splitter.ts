@@ -40,15 +40,16 @@ export function createSplitter(half:boolean,sector=false){
  const upper=arc(44,t=>[neck+(turnDepth-neck)*Math.sin(t*PI/2),pivot+(floor-pivot)*Math.cos(t*PI/2)])
  const lower=(w:number)=>arc(42,t=>[foot+w+(turnDepth-foot)*Math.cos(t*PI/2),pivot-(pivot-barrelR)*Math.sin(t*PI/2)])
  const back=lower(wall)
- // Blend the dry side into the R137 seat without a slit behind the nose.
- const angle=.60*PI/2, a=turnDepth+wall-neck, b=floor+wall-pivot
+ // Approach the short lip from downstream. Stop the dry face precisely
+ // at the moving toe, tangent to its underside with no overlapping flange.
+ const angle=PI/4, a=turnDepth+wall-neck, b=floor+wall-pivot
  const rear=arc(32,t=>[neck+a*Math.cos(t*angle),pivot+b*Math.sin(t*angle)])
  const [x0,r0]=rear[rear.length-1],r1=skinR-2
  const cx=x0-a/b*Math.tan(angle)*(r1-r0)
- const fillet=arc(20,t=>[(1-t)**2*x0+2*t*(1-t)*cx+t*t*(seat-2),r0+(r1-r0)*t*(2-t)])
+ const fillet=arc(28,t=>[(1-t)**2*x0+2*t*(1-t)*cx+t*t*seat,r0+(r1-r0)*t*(2-t)])
  surface('一级环形集气腔 · 回弯壁',[
    [seat,skinR],...nose,...upper,...lower(0).slice(1),...back.slice().reverse(),
-   ...rear.slice(1),...fillet.slice(1),[seat,r1]
+   ...rear.slice(1),...fillet.slice(1)
  ],'#456679','#90b1c0')
 
  return root
